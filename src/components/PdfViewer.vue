@@ -6,6 +6,8 @@ import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { t } from "@/lib/i18n";
 import { api } from "@/lib/tauri";
 import { editor } from "@/stores/editor";
+import { openEditorMenu } from "@/stores/ui";
+import { registerPdfDoc } from "@/lib/printActions";
 import Icon from "./Icon.vue";
 
 // pdf.js is loaded lazily so the ~1 MB library stays out of the main bundle.
@@ -64,6 +66,7 @@ async function render(): Promise<void> {
     loadingTask = pdfjsLib.getDocument({ data });
     doc = await loadingTask.promise;
     if (seq !== renderSeq) return;
+    registerPdfDoc(doc); // 供右键菜单 / Ctrl+P 的 PDF 打印使用
     totalPages.value = doc.numPages;
     currentPage.value = 1;
     pendingPage = null;
@@ -210,6 +213,12 @@ function onWheel(e: WheelEvent): void {
   zoom(e.deltaY < 0 ? 0.1 : -0.1);
 }
 
+// 阅读区右键菜单：复制（文本层选区）+ 打印。
+function onContextMenu(e: MouseEvent): void {
+  e.preventDefault();
+  openEditorMenu(e.clientX, e.clientY, { pdfOnly: true });
+}
+
 // Reload when another file is opened (or the same file is re-opened after reload).
 watch(
   () => [editor.path, editor.generation] as const,
@@ -232,6 +241,7 @@ onUnmounted(() => {
   void loadingTask?.destroy();
   loadingTask = null;
   doc = null;
+  registerPdfDoc(null);
 });
 </script>
 
@@ -277,7 +287,7 @@ onUnmounted(() => {
     </div>
 
     <div v-if="error" class="pdf-error">{{ error }}</div>
-    <div ref="viewEl" class="pdf-view"></div>
+    <div ref="viewEl" class="pdf-view" @contextmenu="onContextMenu"></div>
   </div>
 </template>
 

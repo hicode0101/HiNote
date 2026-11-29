@@ -178,7 +178,8 @@
     "upper": "转大写",
     "lower": "转小写",
     "capitalize": "首字母大写其余小写",
-    "deleteImage": "删除图片"
+    "deleteImage": "删除图片",
+    "print": "打印"
   },
   "format": {
     "formatted": "格式化完成",
@@ -193,7 +194,10 @@
     "zoomOut": "缩小",
     "fitWidth": "适应宽度",
     "openFailed": "PDF 加载失败",
-    "loading": "加载中…"
+    "loading": "加载中…",
+    "preparingPrint": "正在准备打印，请稍候…",
+    "printFailed": "打印失败",
+    "tooManyPages": "PDF 页数超过 200，已取消打印"
   },
   "dio": {
     "exportSvg": "导出 SVG",

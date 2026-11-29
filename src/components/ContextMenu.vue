@@ -7,6 +7,7 @@ import { settings } from "@/stores/settings";
 import { refreshTree } from "@/stores/workspace";
 import { createDocument, createFolder, renameNode, deleteNode, revealNode } from "@/lib/ops";
 import { formatDocument } from "@/lib/formatActions";
+import { printDocument, printActivePdf } from "@/lib/printActions";
 import { langForPath } from "@/lib/languages";
 import {
   doUndo, doRedo, editorCut, editorCopy, editorPaste, editorSelectAll,
@@ -90,6 +91,15 @@ function sep(key: string): EditorMenuItem {
 }
 
 const editorItems = computed<EditorMenuItem[]>(() => {
+  // PDF 阅读器菜单：仅 复制（有选区才可点）+ 打印。
+  if (ui.editorMenu.pdfOnly) {
+    const sel = window.getSelection()?.toString() ?? "";
+    return [
+      { key: "copy", label: t("editmenu.copy"), shortcut: "Ctrl+C", disabled: !sel, action: () => void copySelectionText() },
+      sep("sepPdf"),
+      { key: "print", label: t("editmenu.print"), shortcut: "Ctrl+P", action: () => void printActivePdf() },
+    ];
+  }
   // Clipboard-only menu (preview pane: copy enabled, paste grayed). Recomputed
   // on every open so the DOM-selection state is fresh. 删除图片仅在右键命中
   // 图片时可点；点击后先移除文档引用，工作区内图片再确认是否删物理文件。
@@ -105,6 +115,9 @@ const editorItems = computed<EditorMenuItem[]>(() => {
         disabled: !ui.editorMenu.onImage,
         action: () => void deletePreviewImage(ui.editorMenu.imageSrc ?? "", ui.editorMenu.imageFile),
       },
+      // 预览区（含 WYSIWYG）右键打印：打印渲染后的排版内容
+      sep("sepPrint"),
+      { key: "print", label: t("editmenu.print"), shortcut: "Ctrl+P", action: () => void printDocument("rendered") },
     ];
   }
   const hasSel = hasSelection();
@@ -146,6 +159,9 @@ const editorItems = computed<EditorMenuItem[]>(() => {
       disabled: !editor.path,
       action: () => void reloadActiveFile(),
     },
+    // 编辑区右键打印：按源文本正常打印（预览区右键才打印渲染内容）
+    sep("sep5"),
+    { key: "print", label: t("editmenu.print"), shortcut: "Ctrl+P", action: () => void printDocument("source") },
   ];
 });
 

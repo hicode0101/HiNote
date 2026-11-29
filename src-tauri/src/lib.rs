@@ -4,6 +4,9 @@ pub mod drophook;
 pub mod recent;
 pub mod watcher;
 
+#[cfg(target_os = "windows")]
+mod winprint;
+
 use config::AppConfig;
 use tauri::Manager;
 
@@ -80,6 +83,8 @@ pub fn run() {
             commands::reveal_in_explorer,
             commands::get_version,
             commands::open_url,
+            commands::print_text,
+            commands::print_pdf_pages,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

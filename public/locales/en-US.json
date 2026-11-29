@@ -178,7 +178,8 @@
     "upper": "UPPERCASE",
     "lower": "lowercase",
     "capitalize": "Capitalize Each Word",
-    "deleteImage": "Delete Image"
+    "deleteImage": "Delete Image",
+    "print": "Print"
   },
   "format": {
     "formatted": "Formatted",
@@ -193,7 +194,10 @@
     "zoomOut": "Zoom out",
     "fitWidth": "Fit width",
     "openFailed": "Failed to load PDF",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "preparingPrint": "Preparing print, please wait…",
+    "printFailed": "Print failed",
+    "tooManyPages": "PDF has more than 200 pages; printing cancelled"
   },
   "dio": {
     "exportSvg": "Export SVG",

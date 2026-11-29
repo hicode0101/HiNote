@@ -14,9 +14,11 @@ interface FloatingMenuState {
   y: number;
 }
 
-/** Editor context menu: full menu (editor) or clipboard-only (preview). */
+/** Editor context menu: full menu (editor), clipboard-only (preview) or PDF (copy+print). */
 export interface EditorMenuState extends FloatingMenuState {
   clipboardOnly: boolean;
+  /** PDF 阅读器右键：仅 复制 + 打印 两项。 */
+  pdfOnly: boolean;
   /** Paste enabled (editable editor) vs disabled (read-only preview). */
   canPaste: boolean;
   /** 预览右键命中图片（“删除图片”菜单可点）。 */
@@ -37,6 +39,7 @@ export const ui = reactive({
     x: 0,
     y: 0,
     clipboardOnly: false,
+    pdfOnly: false,
     canPaste: false,
     onImage: false,
     imageFile: null,
@@ -65,6 +68,7 @@ export function openEditorMenu(
   y: number,
   opts: {
     clipboardOnly?: boolean;
+    pdfOnly?: boolean;
     canPaste?: boolean;
     onImage?: boolean;
     imageFile?: string | null;
@@ -76,6 +80,7 @@ export function openEditorMenu(
   ui.editorMenu.x = x;
   ui.editorMenu.y = y;
   ui.editorMenu.clipboardOnly = !!opts.clipboardOnly;
+  ui.editorMenu.pdfOnly = !!opts.pdfOnly;
   ui.editorMenu.canPaste = !!opts.canPaste;
   ui.editorMenu.onImage = !!opts.onImage;
   ui.editorMenu.imageFile = opts.imageFile ?? null;

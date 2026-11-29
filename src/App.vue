@@ -25,11 +25,22 @@ import PromptDialog from "./components/PromptDialog.vue";
 import ContextMenu from "./components/ContextMenu.vue";
 import ImagePreview from "./components/ImagePreview.vue";
 import Icon from "./components/Icon.vue";
+import { printDocument, printActivePdf } from "@/lib/printActions";
 
 function onKeydown(e: KeyboardEvent): void {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
     void flushSave();
+  }
+  // Ctrl+P：PDF 直接打印原稿；预览视图打印渲染后的内容，其余视图按源文本打印
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
+    e.preventDefault();
+    if (!editor.path || isDioFile()) return;
+    if (isPdfFile()) {
+      void printActivePdf();
+      return;
+    }
+    void printDocument(isMarkdownFile() && editor.view === "preview" ? "rendered" : "source");
   }
 }
 
