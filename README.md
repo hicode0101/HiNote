@@ -10,7 +10,7 @@
 所有笔记以纯文本形式保存在你自己的文件夹里，不依赖任何云服务，无数据库、无锁定。
 
 [![Version](https://img.shields.io/github/v/release/hicode0101/HiNote?label=version&color=blue)](https://github.com/hicode0101/HiNote/releases/latest)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2B%20%7C%20macOS%20%7C%20Linux-lightgrey)](https://github.com/hicode0101/HiNote)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2B%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/hicode0101/HiNote)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=black)](https://v2.tauri.app/)
 [![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 
