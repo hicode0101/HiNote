@@ -1,5 +1,7 @@
 <div align="center">
 
+**简体中文** · [English](README_EN.md)
+
 # HiNote
 
 **一款本地优先的 Markdown 笔记本 —— 极简、快速、纯本地存储**
@@ -7,8 +9,8 @@
 基于 Tauri 2 + Vue 3 构建的轻量级桌面笔记应用，专注于 Markdown 写作体验。
 所有笔记以纯文本形式保存在你自己的文件夹里，不依赖任何云服务，无数据库、无锁定。
 
-[![Version](https://img.shields.io/badge/version-0.1.0-blue)]()
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2B-lightgrey)](https://github.com/hicode0101)
+[![Version](https://img.shields.io/github/v/release/hicode0101/HiNote?label=version&color=blue)](https://github.com/hicode0101/HiNote/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2B%20%7C%20macOS%20%7C%20Linux-lightgrey)](https://github.com/hicode0101/HiNote)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=black)](https://v2.tauri.app/)
 [![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 
@@ -111,7 +113,7 @@
 
 - **Node.js** ≥ 20.19（推荐 LTS 版本）
 - **Rust** ≥ 1.77（`rustup` 安装：<https://rustup.rs>）
-- **Windows 10 及以上**（依赖系统自带的 WebView2 运行时；Win11 一般已内置，缺失时 Tauri 会自动引导安装）
+- **操作系统**：Windows 10 及以上（系统自带 WebView2 运行时，缺失时 Tauri 会自动引导安装）/ macOS（需 Xcode Command Line Tools）/ Linux（需 WebKitGTK 4.1 与 GTK3 开发库）
 
 ### 开发运行
 
@@ -271,8 +273,8 @@ A: 不会。HiNote 会自动探测编码（UTF-8 / UTF-16 / GBK / GB18030 / ANSI
 **Q: 文件被其他程序修改了怎么办？**
 A: HiNote 监听磁盘变更，检测到打开的文件被外部修改时会弹窗询问是否重新加载，避免覆盖他人改动。
 
-**Q: 支持其他操作系统吗？**
-A: 目前仅在 Windows 10+ 上开发和测试。Tauri 本身跨平台，理论上 macOS / Linux 可构建，但未经过验证。
+**Q: 支持哪些操作系统？**
+A: Windows 10+ / macOS / Linux 均可运行。每次发版时 GitHub Actions 会自动构建三平台安装包，发布在 [Releases](https://github.com/hicode0101/HiNote/releases/latest) 页面。
 
 **Q: 流程图（.dio）打不开，提示「流程图编辑器加载失败」？**
 A: `public/drawio/` 资源缺失（该资源约 63MB，不随仓库分发）。在仓库根目录执行
