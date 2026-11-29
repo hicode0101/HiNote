@@ -15,11 +15,23 @@ type PdfJs = typeof import("pdfjs-dist");
 let pdfjs: PdfJs | null = null;
 async function getPdfJs(): Promise<PdfJs> {
   if (!pdfjs) {
-    pdfjs = await import("pdfjs-dist");
-    const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    // worker 用 public/ 静态文件（scripts/copy-pdf-worker.mjs 复制），不走
+    // 动态 import：vite 重启后旧的 ?import 模块 URL 会失效，导致打开 PDF 时
+    // 报 "Setting up fake worker failed"。静态 URL 固定，dev/打包行为一致。
+    pdfjs = await importWithRetry(() => import("pdfjs-dist"));
+    pdfjs.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL}pdf.worker.min.mjs`;
   }
   return pdfjs;
+}
+
+/** 瞬时故障重试：dev server 重启/重优化依赖时动态 import 可能短暂失败。 */
+async function importWithRetry<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load();
+  } catch {
+    await new Promise((r) => setTimeout(r, 400));
+    return await load();
+  }
 }
 
 const MIN_SCALE = 0.2;
