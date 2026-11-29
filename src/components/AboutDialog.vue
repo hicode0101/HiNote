@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
 import { t } from "@/lib/i18n";
-import { ui } from "@/stores/ui";
+import { ui, showToast } from "@/stores/ui";
 import { api } from "@/lib/tauri";
 import { APP_AUTHOR, APP_HOMEPAGE } from "@/lib/appInfo";
 import { useDraggableCard } from "@/lib/dialogDrag";
@@ -29,7 +29,9 @@ function onKeydown(e: KeyboardEvent): void {
 }
 
 function openHomepage(): void {
-  void api.openUrl(APP_HOMEPAGE).catch(() => {});
+  void api.openUrl(APP_HOMEPAGE).catch((e) => {
+    showToast(`${t("error.openUrlFailed")}: ${e}`);
+  });
 }
 </script>
 

@@ -111,7 +111,104 @@ pub fn get_version() -> String {
 }
 
 /// Open a URL in the system browser (About dialog homepage link).
+///
+/// Linux 不直接走 opener 插件：其首选 xdg-open 在 Xfce 下转调 exo-open，
+/// 默认浏览器配置损坏时会弹 "Failed to execute default Web Browser" 系统报错框。
+/// 改用 gio → kde-open → 常见浏览器探测 → xdg-open 兜底的静默回退链
+/// （OS 调用失败不弹系统报错框，与打印功能同一原则）。
 #[tauri::command]
 pub fn open_url(url: String) -> Result<(), String> {
-    tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| e.to_string())
+    #[cfg(target_os = "linux")]
+    {
+        return open_url_linux(&url);
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| e.to_string())
+    }
+}
+
+/// 简版 which：PATH 下存在同名文件即视为可用（spawn 时再兜底校验）。
+#[cfg(target_os = "linux")]
+fn which(prog: &str) -> bool {
+    match std::env::var_os("PATH") {
+        Some(path) => std::env::split_paths(&path).any(|dir| dir.join(prog).is_file()),
+        None => false,
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn open_url_linux(url: &str) -> Result<(), String> {
+    use std::process::{Command, Stdio};
+
+    // gio / kde-open：失败只返回非零退出码，不会弹系统对话框；按退出码判断成败。
+    let mut gio = Command::new("gio");
+    gio.args(["open", url]);
+    let mut launchers: Vec<Command> = vec![gio];
+    for kde in ["kde-open6", "kde-open5", "kde-open"] {
+        let mut cmd = Command::new(kde);
+        cmd.arg(url);
+        launchers.push(cmd);
+    }
+    for mut cmd in launchers {
+        match cmd.stdout(Stdio::null()).stderr(Stdio::null()).status() {
+            Ok(status) if status.success() => return Ok(()),
+            _ => continue,
+        }
+    }
+
+    // 常见浏览器直接探测：命中即分离启动（后台线程回收子进程避免僵尸）。
+    const BROWSERS: &[&str] = &[
+        "firefox",
+        "firefox-esr",
+        "librewolf",
+        "chromium",
+        "chromium-browser",
+        "google-chrome-stable",
+        "google-chrome",
+        "brave-browser",
+        "microsoft-edge-stable",
+        "microsoft-edge",
+        "vivaldi-stable",
+        "opera",
+        "epiphany",
+        "falkon",
+        "qutebrowser",
+    ];
+    for prog in BROWSERS {
+        if !which(prog) {
+            continue;
+        }
+        if let Ok(child) = Command::new(prog)
+            .arg(url)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            std::thread::spawn(move || {
+                let mut child = child;
+                let _ = child.wait();
+            });
+            return Ok(());
+        }
+    }
+
+    // 最后手段才用 xdg-open：前几级都不可用的极简系统。正常配置下无副作用；
+    // Xfce 配置损坏时最多弹一次 exo 报错框——此时系统本来就打不开任何浏览器。
+    if which("xdg-open") {
+        if let Ok(status) = Command::new("xdg-open")
+            .arg(url)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+        {
+            if status.success() {
+                return Ok(());
+            }
+        }
+    }
+
+    Err("未找到可用的浏览器，请安装浏览器或设置系统默认打开方式".to_string())
 }

@@ -30,7 +30,7 @@ import { properties } from "@codemirror/legacy-modes/mode/properties";
 import { csharp } from "@codemirror/legacy-modes/mode/clike";
 import { tags as t } from "@lezer/highlight";
 import { editor, onContentChange, flushSave, isMarkdownFile } from "@/stores/editor";
-import { openEditorMenu } from "@/stores/ui";
+import { openEditorMenu, showToast } from "@/stores/ui";
 import { settings, toggleWordWrap } from "@/stores/settings";
 // 本文件已有 Lezer 的 tags as t（语法高亮），翻译函数以 tr 引用
 import { t as tr } from "@/lib/i18n";
@@ -301,7 +301,9 @@ function linkHandlers(): Extension {
       const url = urlAtOffset(line.text, pos - line.from);
       if (!url) return false;
       event.preventDefault();
-      void api.openUrl(url).catch(() => {});
+      void api.openUrl(url).catch((e) => {
+        showToast(`${tr("error.openUrlFailed")}: ${e}`);
+      });
       return true;
     },
   });

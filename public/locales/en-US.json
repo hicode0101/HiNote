@@ -132,7 +132,8 @@
   "error": {
     "operationFailed": "Operation failed: {msg}",
     "localeLoadFailed": "Failed to load language file",
-    "noWorkspace": "No workspace selected"
+    "noWorkspace": "No workspace selected",
+    "openUrlFailed": "Failed to open browser"
   },
   "preview": {
     "close": "Close",

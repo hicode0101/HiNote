@@ -394,7 +394,9 @@ function openLink(): void {
   const href = fHref.value.trim();
   if (!href) return;
   if (/^(https?|mailto):/i.test(href)) {
-    void api.openUrl(href).catch(() => {});
+    void api.openUrl(href).catch((e) => {
+      showToast(`${t("error.openUrlFailed")}: ${e}`);
+    });
     return;
   }
   if (!editor.path) return;

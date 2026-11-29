@@ -8,7 +8,8 @@ import { registerSplitPreview, onPreviewScrolled, syncPreviewFromEditor } from "
 import { api, isImagePath } from "@/lib/tauri";
 import { editor } from "@/stores/editor";
 import { activateFile } from "@/stores/workspace";
-import { openEditorMenu } from "@/stores/ui";
+import { openEditorMenu, showToast } from "@/stores/ui";
+import { t } from "@/lib/i18n";
 import { openFromContainer } from "@/stores/imgpreview";
 import { hlAuto } from "@/lib/hljsAuto";
 import PreviewSearch from "./PreviewSearch.vue";
@@ -79,7 +80,9 @@ function onClick(e: MouseEvent): void {
   e.preventDefault();
   if (!href) return;
   if (/^(https?|mailto):/i.test(href)) {
-    void api.openUrl(href).catch(() => {});
+    void api.openUrl(href).catch((e) => {
+      showToast(`${t("error.openUrlFailed")}: ${e}`);
+    });
     return;
   }
   if (/^(data|asset|blob|file):/i.test(href) || !editor.path) return;
