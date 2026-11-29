@@ -6,7 +6,7 @@ import { settings } from "@/stores/settings";
 import { editor, flushSave, handleFileChangedEvent, isDioFile, isMarkdownFile, isPdfFile } from "@/stores/editor";
 import { TREE_FILE_TYPE } from "@/lib/dropRef";
 import { toast, ui } from "@/stores/ui";
-import { refreshTree } from "@/stores/workspace";
+import { refreshTree, getCreationDir } from "@/stores/workspace";
 import { createDocument } from "@/lib/ops";
 import TitleBar from "./components/TitleBar.vue";
 import Sidebar from "./components/Sidebar.vue";
@@ -154,11 +154,11 @@ onUnmounted(() => {
             <div class="empty-title">{{ t("editor.emptyTitle") }}</div>
             <div class="empty-desc">{{ t("editor.emptyDesc") }}</div>
             <div class="empty-actions">
-              <button class="btn primary empty-btn" @click="createDocument(settings.workspace!, 'md')">
+              <button class="btn primary empty-btn" @click="createDocument(getCreationDir() || settings.workspace!, 'md')">
                 <Icon name="documentPlus" :size="16" />
                 {{ t("editor.newDoc") }}
               </button>
-              <button class="btn empty-btn" @click="createDocument(settings.workspace!, 'dio')">
+              <button class="btn empty-btn" @click="createDocument(getCreationDir() || settings.workspace!, 'dio')">
                 <Icon name="flowchartPlus" :size="16" />
                 {{ t("editor.newDio") }}
               </button>

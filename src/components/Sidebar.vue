@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { t } from "@/lib/i18n";
-import { workspace, activateFile } from "@/stores/workspace";
+import { workspace, activateFile, getCreationDir } from "@/stores/workspace";
 import { settings, persistSettings, toggleSidebar } from "@/stores/settings";
 import { api, baseName, isTauri, joinPath, type SearchHit } from "@/lib/tauri";
 import { langIcon, langColorClass, type LangId } from "@/lib/languages";
@@ -170,6 +170,11 @@ function onTreeContext(e: MouseEvent): void {
   e.preventDefault();
   import("@/stores/ui").then((m) => m.openContextMenu(e.clientX, e.clientY, null));
 }
+
+/** 顶部新建按钮的目标目录：跟随树中选中项，未选中时为工作区根目录。 */
+function creationDir(): string {
+  return getCreationDir() || settings.workspace!;
+}
 </script>
 
 <template>
@@ -191,13 +196,13 @@ function onTreeContext(e: MouseEvent): void {
     <div class="side-header">
       <span class="side-title">{{ searchActive ? t("sidebar.results") : t("app.allNotes") }}</span>
       <div class="side-actions">
-        <button class="icon-btn" :title="t('sidebar.newNote')" @click="createDocument(settings.workspace!)">
+        <button class="icon-btn" :title="t('sidebar.newNote')" @click="createDocument(creationDir())">
           <Icon name="documentPlus" :size="16" />
         </button>
-        <button class="icon-btn" :title="t('sidebar.newDio')" @click="createDocument(settings.workspace!, 'dio')">
+        <button class="icon-btn" :title="t('sidebar.newDio')" @click="createDocument(creationDir(), 'dio')">
           <Icon name="flowchartPlus" :size="16" />
         </button>
-        <button class="icon-btn" :title="t('sidebar.newFolder')" @click="createFolder(settings.workspace!)">
+        <button class="icon-btn" :title="t('sidebar.newFolder')" @click="createFolder(creationDir())">
           <Icon name="folderPlus" :size="16" />
         </button>
         <button class="icon-btn" :title="t('sidebar.collapse')" @click="toggleSidebar">
@@ -366,7 +371,8 @@ function onTreeContext(e: MouseEvent): void {
 .tree-scroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  /* 纵向始终可滚；横向仅在目录展开内容超宽时自动出现滚动条 */
+  overflow: auto;
   padding: 2px 8px 8px;
 }
 

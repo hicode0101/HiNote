@@ -30,6 +30,9 @@ const expanded = computed(
 const active = computed(() => workspace.activePath === props.node.path);
 
 function onClick(): void {
+  // 点选高亮（悬停同款背景），同时作为顶部/欢迎页新建按钮的默认位置依据
+  workspace.selectedPath = props.node.path;
+  workspace.selectedKind = props.node.kind;
   if (isDir.value) {
     toggleExpand(props.node.path);
   } else {
@@ -58,7 +61,7 @@ function onDragStart(e: DragEvent): void {
   <li>
     <div
       class="tree-row"
-      :class="{ active, dir: isDir }"
+      :class="{ active, selected: workspace.selectedPath === node.path, dir: isDir }"
       :style="{ paddingLeft: 8 + depth * 18 + 'px' }"
       :draggable="!isDir"
       @click="onClick"
@@ -97,12 +100,20 @@ function onDragStart(e: DragEvent): void {
   gap: 6px;
   height: 30px;
   padding-right: 8px;
+  /* 行宽随内容撑开（不省略号截断）：内容超宽时把 .tree-scroll 撑出横向
+     滚动条，不超宽时 min-width 保证行仍占满可视宽度（悬停高亮全宽） */
+  width: max-content;
+  min-width: 100%;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background 0.12s ease;
   color: var(--text-primary);
 }
 .tree-row:hover {
+  background: var(--bg-hover);
+}
+/* 点选态：与悬停同款背景。放在 .active 之前——文件已打开（active）时主题色高亮优先 */
+.tree-row.selected {
   background: var(--bg-hover);
 }
 .tree-row.active {
@@ -154,8 +165,7 @@ function onDragStart(e: DragEvent): void {
 .row-label {
   font-size: 13px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0; /* 完整显示文件名，超宽部分横向滚动查看 */
 }
 
 .tree-children {

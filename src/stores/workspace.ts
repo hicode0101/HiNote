@@ -11,6 +11,9 @@ export const workspace = reactive({
   tree: [] as TreeNode[],
   expanded: new Set<string>(),
   activePath: null as string | null,
+  /** 树中点选的条目（目录或文件）：顶部工具栏 / 欢迎页新建按钮的默认位置依据。 */
+  selectedPath: null as string | null,
+  selectedKind: null as "dir" | "file" | null,
   filter: "",
   loading: false,
   error: null as string | null,
@@ -18,9 +21,35 @@ export const workspace = reactive({
   recents: [] as string[],
 });
 
+function findNode(nodes: TreeNode[], path: string): TreeNode | null {
+  for (const n of nodes) {
+    if (n.path === path) return n;
+    const hit = findNode(n.children ?? [], path);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * 顶部工具栏 / 欢迎页新建按钮的目标目录：优先取树中选中项
+ * （文件夹取其自身，文件取其父目录），未选中时回退工作区根目录。
+ * 树节点右键菜单不经过这里，保持各自的原有定位逻辑。
+ */
+export function getCreationDir(): string | null {
+  const sel = workspace.selectedPath;
+  if (sel && workspace.selectedKind === "dir") return sel;
+  if (sel && workspace.selectedKind === "file") {
+    const idx = Math.max(sel.lastIndexOf("\\"), sel.lastIndexOf("/"));
+    if (idx > 0) return sel.slice(0, idx);
+  }
+  return settings.workspace;
+}
+
 export async function refreshTree(): Promise<void> {
   if (!settings.workspace) {
     workspace.tree = [];
+    workspace.selectedPath = null;
+    workspace.selectedKind = null;
     return;
   }
   workspace.loading = true;
@@ -32,6 +61,11 @@ export async function refreshTree(): Promise<void> {
     workspace.error = "workspace_missing";
   }
   workspace.loading = false;
+  // 选中项被外部删除 / 重命名后已不存在：清掉，避免新建落到失效路径
+  if (workspace.selectedPath && !findNode(workspace.tree, workspace.selectedPath)) {
+    workspace.selectedPath = null;
+    workspace.selectedKind = null;
+  }
 }
 
 /**
@@ -51,6 +85,8 @@ export async function chooseWorkspace(dir: string | null): Promise<void> {
   workspace.expanded.clear();
   workspace.filter = ""; // 同时清空侧边栏搜索状态
   workspace.activePath = null;
+  workspace.selectedPath = null;
+  workspace.selectedKind = null;
   try {
     await api.setSessionWorkspace(dir);
   } catch {
