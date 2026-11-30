@@ -43,12 +43,16 @@ async function openWorkspace(dir: string): Promise<void> {
 }
 
 // ===== Drop a folder from Explorer/Finder to open it as the workspace =====
-// dragDropEnabled is false in tauri.conf.json, so HTML5 drag events reach the
-// webview (the tree→editor drags keep working) — but both engines hide
-// dropped paths from page JS (`File.path` is Electron-only). The native
-// drophook resolves them: on Windows the page forwards the dropped File
-// objects via postMessageWithAdditionalObjects, on macOS the drop is handled
-// natively outright; both end up emitting the same `dropped-paths` event.
+// dragDropEnabled is false in tauri.conf.json (tauri.linux.conf.json turns it
+// back on for Linux), so HTML5 drag events reach the webview (the tree→editor
+// drags keep working) — but the engines hide dropped paths from page JS
+// (`File.path` is Electron-only). Per engine:
+// - Windows: the page forwards the dropped File objects via
+//   postMessageWithAdditionalObjects, the native drophook resolves them;
+// - macOS: the drop is handled natively outright (wry swizzle in drophook);
+// - Linux: dragDropEnabled=true and wry's GTK handlers only claim file-URI
+//   drags, so tauri's own `tauri://drag-drop` carries the paths.
+// All of them funnel into handleDroppedPaths below.
 
 /** WebView2 content API for handing File objects to the native host. */
 function canForwardToHost(): boolean {
@@ -61,35 +65,49 @@ function forwardFilesToHost(files: FileList): void {
     .chrome.webview.postMessageWithAdditionalObjects("hinote-drop-files", files);
 }
 
-let unlistenDrop: (() => void) | null = null;
+/** Handle a resolved workspace-folder drop (any engine). */
+function handleDroppedPaths(paths: string[]): void {
+  // Native engines consume the drop (no HTML5 drop event reaches the page),
+  // so reset the drag-over overlay state here.
+  dragDepth = 0;
+  dragActive.value = false;
+  const dir = paths.find(Boolean);
+  if (!dir || busy.value) return;
+  busy.value = true;
+  void (async () => {
+    await openWorkspace(dir);
+    if (workspace.error) {
+      // Not a folder (or unreadable) — back to the welcome screen.
+      showToast(t("welcome.dropFailed"));
+    }
+  })().finally(() => {
+    busy.value = false;
+  });
+}
+
+const unlisteners: Array<() => void> = [];
 
 onMounted(async () => {
   try {
-    unlistenDrop = await listen<string[]>("dropped-paths", (ev) => {
-      // macOS resolves paths natively (no HTML5 drop event reaches the
-      // page), so reset the drag-over overlay state here.
-      dragDepth = 0;
-      dragActive.value = false;
-      const dir = ev.payload.find(Boolean);
-      if (!dir || busy.value) return;
-      busy.value = true;
-      void (async () => {
-        await openWorkspace(dir);
-        if (workspace.error) {
-          // Not a folder (or unreadable) — back to the welcome screen.
-          showToast(t("welcome.dropFailed"));
-        }
-      })().finally(() => {
-        busy.value = false;
-      });
-    });
+    unlisteners.push(
+      await listen<string[]>("dropped-paths", (ev) => {
+        handleDroppedPaths(ev.payload);
+      })
+    );
+    if (/linux/i.test(navigator.userAgent)) {
+      unlisteners.push(
+        await listen<{ paths: string[] | null }>("tauri://drag-drop", (ev) => {
+          handleDroppedPaths(ev.payload.paths ?? []);
+        })
+      );
+    }
   } catch {
     // Outside Tauri there is no event bridge.
   }
 });
 onUnmounted(() => {
-  unlistenDrop?.();
-  unlistenDrop = null;
+  for (const un of unlisteners) un();
+  unlisteners.length = 0;
 });
 
 const dragActive = ref(false);

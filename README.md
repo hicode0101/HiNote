@@ -18,6 +18,8 @@
 
 <img src="docs/screenshots/HiNote-1.png" alt="HiNote 分屏编辑：左侧 Markdown 源码、右侧实时预览" width="860" />
 
+![](docs/screenshots/HiNote-1.png)
+
 <sub><b>分屏编辑</b> —— 左侧源码、右侧实时预览，滚动同步</sub>
 
 </div>

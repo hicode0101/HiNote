@@ -3,6 +3,9 @@ import { convertFileSrc, isTauri } from "./tauri";
 /** Schemes the webview can load as-is (no local resolution needed). */
 const EXTERNAL_SCHEME_RE = /^(https?|data|asset|blob|file):/i;
 
+/** 宿主系统的路径分隔符（笔记里的引用兼容两种写法，拼绝对路径用本机的）。 */
+const PATH_SEP = /windows/i.test(navigator.userAgent) ? "\\" : "/";
+
 /** Tauri asset-protocol URLs (`http(s)://asset.localhost/...` on Windows). */
 const ASSET_HTTP_RE = /^(https?):\/\/asset\.localhost\/(.+)$/i;
 const ASSET_SCHEME_RE = /^asset:\/\/localhost\/(.*)$/i;
@@ -27,13 +30,17 @@ export function refToAbsPath(ref: string, notePath: string): string | null {
   if (/^[a-zA-Z]:[\\/]/.test(decoded) || decoded.startsWith("/")) return decoded;
 
   const noteDir = notePath.replace(/[\\/][^\\/]+$/, "");
-  const stack = noteDir.split(/[\\/]/).filter(Boolean);
+  const parts = noteDir.split(/[\\/]/);
+  // POSIX 绝对路径开头的 "/" 会产生空首段，filter 会把根标记丢掉——必须补回
+  // （Windows 盘符段非空不受影响；UNC 路径开头是两个分隔符）
+  const prefix = parts[0] === "" ? (/^\\\\/.test(noteDir) ? "\\\\" : "/") : "";
+  const stack = parts.filter((part) => part && part !== ".");
   for (const part of decoded.split(/[\\/]/)) {
     if (!part || part === ".") continue;
     if (part === "..") stack.pop();
     else stack.push(part);
   }
-  return stack.join("\\");
+  return prefix + stack.join(PATH_SEP);
 }
 
 /** Make an absolute path relative to the note's directory when possible. */
