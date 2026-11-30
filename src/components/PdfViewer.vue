@@ -18,7 +18,15 @@ async function getPdfJs(): Promise<PdfJs> {
     // worker 用 public/ 静态文件（scripts/copy-pdf-worker.mjs 复制），不走
     // 动态 import：vite 重启后旧的 ?import 模块 URL 会失效，导致打开 PDF 时
     // 报 "Setting up fake worker failed"。静态 URL 固定，dev/打包行为一致。
-    pdfjs = await importWithRetry(() => import("pdfjs-dist"));
+    //
+    // 用 legacy 构建：macOS 上 WKWebView 跟随系统 WebKit（macOS 12 未更新时
+    // 是 Safari 15/16 时代引擎，缺 Promise.withResolvers），而 pdf.js v6
+    // 现代/legacy 构建官方最低要求 Safari 18+；v4 legacy（Safari 14.1+）
+    // 自带 core-js polyfill，是最后覆盖旧 WebKit 的大版本。API 形状与
+    // 主入口类型一致，直接按 PdfJs 使用。
+    pdfjs = await importWithRetry(() =>
+      import("pdfjs-dist/legacy/build/pdf.mjs") as unknown as Promise<PdfJs>
+    );
     pdfjs.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL}pdf.worker.min.mjs`;
   }
   return pdfjs;
@@ -128,7 +136,6 @@ async function renderPage(d: PdfDoc, n: number): Promise<void> {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   await page.render({
-    canvas,
     canvasContext: ctx,
     viewport,
     transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,

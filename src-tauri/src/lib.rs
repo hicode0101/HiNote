@@ -6,6 +6,8 @@ pub mod watcher;
 
 #[cfg(target_os = "windows")]
 mod winprint;
+#[cfg(target_os = "macos")]
+mod macprint;
 
 use config::AppConfig;
 use tauri::Manager;
@@ -85,6 +87,8 @@ pub fn run() {
             commands::open_url,
             commands::print_text,
             commands::print_pdf_pages,
+            commands::print_pdf_file,
+            commands::print_html,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

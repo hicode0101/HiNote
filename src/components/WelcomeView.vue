@@ -42,12 +42,13 @@ async function openWorkspace(dir: string): Promise<void> {
   }
 }
 
-// ===== Drop a folder from Explorer to open it as the workspace =====
+// ===== Drop a folder from Explorer/Finder to open it as the workspace =====
 // dragDropEnabled is false in tauri.conf.json, so HTML5 drag events reach the
-// webview (the tree→editor drags keep working) — but WebView2 hides dropped
-// paths from page JS (`File.path` is Electron-only). The Rust drophook
-// resolves the paths: the page forwards the dropped File objects via
-// postMessageWithAdditionalObjects and gets a `dropped-paths` event back.
+// webview (the tree→editor drags keep working) — but both engines hide
+// dropped paths from page JS (`File.path` is Electron-only). The native
+// drophook resolves them: on Windows the page forwards the dropped File
+// objects via postMessageWithAdditionalObjects, on macOS the drop is handled
+// natively outright; both end up emitting the same `dropped-paths` event.
 
 /** WebView2 content API for handing File objects to the native host. */
 function canForwardToHost(): boolean {
@@ -65,6 +66,10 @@ let unlistenDrop: (() => void) | null = null;
 onMounted(async () => {
   try {
     unlistenDrop = await listen<string[]>("dropped-paths", (ev) => {
+      // macOS resolves paths natively (no HTML5 drop event reaches the
+      // page), so reset the drag-over overlay state here.
+      dragDepth = 0;
+      dragActive.value = false;
       const dir = ev.payload.find(Boolean);
       if (!dir || busy.value) return;
       busy.value = true;

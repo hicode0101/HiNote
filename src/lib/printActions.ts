@@ -15,6 +15,15 @@ import { showToast } from "@/stores/ui";
 
 export type PrintMode = "source" | "rendered";
 
+// ===== 平台分支 =====
+// WKWebView（macOS）不实现 window.print()，隐藏 iframe 兜底在 mac 上是
+// no-op，因此 mac 的三类打印都调原生命令（NSPrintOperation 打印面板）；
+// Windows 保留原有 Win32 GDI 直印 / iframe 打印。
+
+function isMac(): boolean {
+  return /mac/i.test(navigator.userAgent);
+}
+
 // ===== PDF 打印 =====
 // PdfViewer 加载文档后注册到这里，供右键/Ctrl+P 打印使用。
 let pdfDoc: PDFDocumentProxy | null = null;
@@ -41,6 +50,16 @@ export async function printActivePdf(): Promise<void> {
     return;
   }
   const title = (path.split(/[\\/]/).pop() || "PDF") + "";
+  // macOS：按文件矢量打印（不走位图），失败再落到下方通用回退
+  if (isMac()) {
+    try {
+      const r = await invoke<string>("print_pdf_file", { title, path });
+      if (r && r !== "cancelled") showToast(r);
+      return;
+    } catch {
+      // 继续走通用流程
+    }
+  }
   try {
     showToast(t("pdf.preparingPrint"));
     const pages = await renderPdfPagesB64(doc, 2000);
@@ -73,7 +92,7 @@ async function renderPdfPagesB64(doc: PDFDocumentProxy, targetW: number): Promis
       if (!ctx) continue;
       ctx.fillStyle = "#fff"; // JPEG 无透明通道，先铺白底避免透出黑底
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvas, canvasContext: ctx, viewport: vp }).promise;
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
       pages.push(canvas.toDataURL("image/jpeg", 0.92).split(",")[1] ?? "");
       canvas.width = 0;
       canvas.height = 0;
@@ -186,6 +205,18 @@ export function printViaIframe(
   bodyHtml: string,
   waitForImages: boolean
 ): void {
+  // macOS：WKWebView 无 window.print()，同样的 HTML 交给原生
+  // （NSAttributedString HTML 导入 → NSPrintOperation 打印面板）。
+  if (isMac()) {
+    void invoke<string>("print_html", { title, stylesHtml, bodyHtml })
+      .then((r) => {
+        if (r && r !== "cancelled") showToast(r);
+      })
+      .catch(() => {
+        showToast(t("pdf.printFailed"));
+      });
+    return;
+  }
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;opacity:0;border:0;";
