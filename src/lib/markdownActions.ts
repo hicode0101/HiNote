@@ -7,6 +7,7 @@ import { settings } from "@/stores/settings";
 import { confirmDialog } from "@/stores/dialog";
 import { showToast } from "@/stores/ui";
 import { editor, onContentChange } from "@/stores/editor";
+import { stripMarkdownFormatting } from "./markdownStrip";
 
 let view: EditorView | null = null;
 
@@ -410,6 +411,11 @@ export function transformCapitalize(): void {
   );
 }
 
+/** 清除选中文本的全部 Markdown 标记（工具栏"清除格式"按钮；剥离逻辑见 ./markdownStrip）。 */
+export function clearSelectionFormatting(): void {
+  transformSelection(stripMarkdownFormatting);
+}
+
 async function copyText(text: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
@@ -507,267 +513,10 @@ export function insertAtCursor(text: string): void {
   focusAndSync();
 }
 
-// ===== 粘贴 HTML → Markdown（表格 + 表格间的文字一并保留）=====
-
-/** 表格单元格文本：<br> 折叠为空格，内部空白（含 &nbsp;）压缩，竖线转义。 */
-function cellText(cell: Element): string {
-  const clone = cell.cloneNode(true) as Element;
-  clone.querySelectorAll("br").forEach((br) => br.replaceWith(document.createTextNode(" ")));
-  return clone.textContent?.replace(/\s+/g, " ").trim().replace(/\|/g, "\\|") ?? "";
-}
-
-/** 行内片段整理：压缩空格（保留换行）、去首尾空白。 */
-function tidy(s: string): string {
-  return s.replace(/[ \t\u00a0]+/g, " ").replace(/\n{2,}/g, "\n").trim();
-}
-
-/** 元素内部是否含块级子元素（需要递归展开，而非当作一行行内文本）。 */
-function hasBlockChild(el: Element): boolean {
-  return !!el.querySelector("table, p, div, ul, ol, blockquote, pre, h1, h2, h3, h4, h5, h6");
-}
-
-/** 行内节点 → Markdown 行内文本（粗/斜/删除线/行内代码/链接/图片）。 */
-function inlineToMarkdown(node: Node, skip: ReadonlySet<Element>): string {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
-  if (node.nodeType !== Node.ELEMENT_NODE) return "";
-  const el = node as Element;
-  if (skip.has(el)) return "";
-  const wrap = (mark: string): string => {
-    const t = tidy(inlineOfChildren(el, skip));
-    return t ? mark + t + mark : "";
-  };
-  switch (el.tagName.toLowerCase()) {
-    case "br":
-      return "\n";
-    case "strong":
-    case "b":
-      return wrap("**");
-    case "em":
-    case "i":
-      return wrap("*");
-    case "del":
-    case "s":
-    case "strike":
-      return wrap("~~");
-    case "code": {
-      const t = (el.textContent ?? "").trim();
-      return t ? "`" + t.replace(/`/g, "'") + "`" : "";
-    }
-    case "a": {
-      const t = tidy(inlineOfChildren(el, skip));
-      const href = el.getAttribute("href") ?? "";
-      if (t && href && !/^(javascript:|#)/i.test(href)) return `[${t}](${href})`;
-      return t;
-    }
-    case "img": {
-      const src = el.getAttribute("src") ?? "";
-      return src ? `![${(el.getAttribute("alt") ?? "").trim()}](${src})` : "";
-    }
-    case "script":
-    case "style":
-    case "meta":
-    case "link":
-      return "";
-    default:
-      return inlineOfChildren(el, skip);
-  }
-}
-
-function inlineOfChildren(el: Element, skip: ReadonlySet<Element> = new Set()): string {
-  let s = "";
-  for (const n of Array.from(el.childNodes)) s += inlineToMarkdown(n, skip);
-  return s;
-}
-
-/** 单个 <table> → Markdown 表格（首个行为表头）。 */
-function tableToMarkdown(table: Element): string | null {
-  const rows: string[][] = [];
-  let width = 0;
-  for (const tr of table.querySelectorAll("tr")) {
-    const cells = Array.from(tr.querySelectorAll("td, th"));
-    if (!cells.length) continue;
-    const row: string[] = [];
-    for (const cell of cells) {
-      const span = Math.max(1, parseInt(cell.getAttribute("colspan") ?? "1", 10) || 1);
-      const text = cellText(cell);
-      for (let i = 0; i < span; i++) row.push(text);
-    }
-    rows.push(row);
-    width = Math.max(width, row.length);
-  }
-  if (!rows.length || width === 0) return null;
-  // 补齐为矩形（列数 = 最宽行；不足的补空单元格）
-  const pad = (row: string[]) => {
-    const filled = row.slice(0, width);
-    while (filled.length < width) filled.push("");
-    return filled;
-  };
-  return [
-    "| " + pad(rows[0]).join(" | ") + " |",
-    "| " + Array.from({ length: width }, () => "---").join(" | ") + " |",
-    ...rows.slice(1).map((r) => "| " + pad(r).join(" | ") + " |"),
-  ].join("\n");
-}
-
-/** 列表（含嵌套）→ "- " / "1. " 行，子列表缩进两空格。 */
-function listToLines(list: Element, depth: number): string {
-  const ordered = list.tagName.toLowerCase() === "ol";
-  const indent = "  ".repeat(depth);
-  const lines: string[] = [];
-  let n = 1;
-  for (const li of Array.from(list.children)) {
-    if (li.tagName.toLowerCase() !== "li") continue;
-    const nested = Array.from(li.children).filter((c) =>
-      ["ul", "ol"].includes(c.tagName.toLowerCase())
-    );
-    const text = tidy(inlineOfChildren(li, new Set(nested)));
-    lines.push(indent + (ordered ? `${n++}. ` : "- ") + text);
-    for (const nl of nested) lines.push(listToLines(nl, depth + 1));
-  }
-  return lines.filter(Boolean).join("\n");
-}
-
-/** 行内文本 → 行数组（显式换行作为分行依据）。 */
-function tidyTextLines(s: string): string[] {
-  return tidy(s)
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-}
-
-/** 引用块内部（含块级子元素）→ 行数组。 */
-function quoteInnerLines(el: Element): string[] {
-  const inner: string[] = [];
-  for (const c of Array.from(el.childNodes)) pushBlock(c, inner, 0);
-  return inner.filter(Boolean).flatMap((b) => b.split("\n"));
-}
-
-/** 按文档顺序收集块级内容：表格转表格，其余转标题/段落/列表/引用/代码块。 */
-function pushBlock(node: Node, out: string[], depth: number): void {
-  if (node.nodeType === Node.TEXT_NODE) {
-    const text = tidy(node.textContent ?? "");
-    if (text) out.push(text);
-    return;
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return;
-  const el = node as Element;
-  // 部分编辑器（如有道云导出 HTML）用自定义 div 表示引用/代码块，
-  // 而非标准 <blockquote>/<pre> 标签。
-  const role = el.getAttribute("yne-bulb-block");
-  if (role === "quote") {
-    const lines = hasBlockChild(el) ? quoteInnerLines(el) : tidyTextLines(inlineOfChildren(el));
-    if (lines.length) out.push(lines.map((l) => "> " + l).join("\n"));
-    return;
-  }
-  if (role === "code") {
-    const lang = (el.getAttribute("data-language") ?? "").trim();
-    const text = (el.textContent ?? "").replace(/^\n+|\n+$/g, "");
-    if (text) out.push("```" + lang + "\n" + text + "\n```");
-    return;
-  }
-  switch (el.tagName.toLowerCase()) {
-    case "table":
-      out.push(tableToMarkdown(el) ?? "");
-      return;
-    case "h1":
-    case "h2":
-    case "h3":
-    case "h4":
-    case "h5":
-    case "h6": {
-      const text = tidy(inlineOfChildren(el));
-      if (text) out.push("#".repeat(Number(el.tagName[1])) + " " + text);
-      return;
-    }
-    case "ul":
-    case "ol":
-      out.push(listToLines(el, depth));
-      return;
-    case "blockquote": {
-      const inner: string[] = [];
-      if (hasBlockChild(el)) {
-        for (const c of Array.from(el.childNodes)) pushBlock(c, inner, depth);
-      } else {
-        const t = tidy(inlineOfChildren(el));
-        if (t) inner.push(t);
-      }
-      const quoted = inner
-        .filter(Boolean)
-        .map((l) => l.split("\n").map((seg) => "> " + seg).join("\n"))
-        .join("\n");
-      if (quoted) out.push(quoted);
-      return;
-    }
-    case "pre":
-      out.push("```\n" + (el.textContent ?? "").replace(/^\n+|\n+$/g, "") + "\n```");
-      return;
-    case "br":
-      return;
-    case "script":
-    case "style":
-    case "head":
-    case "title":
-    case "meta":
-    case "link":
-      return;
-    default: {
-      // p / div / section 等容器与散落的行内元素：含块级子元素则递归展开，
-      // 否则整段压成一行行内文本。
-      if (hasBlockChild(el)) {
-        for (const c of Array.from(el.childNodes)) pushBlock(c, out, depth);
-      } else {
-        const text = tidy(inlineOfChildren(el));
-        if (text) out.push(text);
-      }
-      return;
-    }
-  }
-}
-
-/**
- * 剪贴板 HTML → Markdown：按文档顺序转换表格（→ Markdown 表格）、
- * 标题（→ #）、段落/列表/引用/代码块/行内样式，表格之间的文字不丢失。
- * Markdown 无嵌套表格：内层表格降级为空格。
- * 同时识别部分编辑器的自定义块标记（yne-bulb-block 的 quote/code div）。
- * 不含表格等结构时返回 null（走编辑器默认的纯文本粘贴）。
- */
-export function markdownFromClipboardHtml(html: string): string | null {
-  if (
-    !/<table[\s>]|<blockquote[\s>]|<pre[\s>]|yne-bulb-block=["'](?:quote|code)["']/i.test(
-      html
-    )
-  ) {
-    return null;
-  }
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll("script, style, meta, link, noscript, title").forEach((el) => el.remove());
-  doc.querySelectorAll("table table").forEach((nested) =>
-    nested.replaceWith(document.createTextNode(" "))
-  );
-  const out: string[] = [];
-  for (const node of Array.from(doc.body.childNodes)) pushBlock(node, out, 0);
-  // 相邻的引用块合并为一个（部分编辑器把一行引用拆成多个 div）
-  const merged: string[] = [];
-  for (const b of out) {
-    const prev = merged[merged.length - 1];
-    if (prev !== undefined && isQuoteBlock(prev) && isQuoteBlock(b)) {
-      merged[merged.length - 1] = prev + "\n" + b;
-    } else {
-      merged.push(b);
-    }
-  }
-  const joined = merged
-    .map((b) => b.trim())
-    .filter(Boolean)
-    .join("\n\n");
-  return joined || null;
-}
-
-/** 所有行都以 "> " 开头的块（引用块）。 */
-function isQuoteBlock(b: string): boolean {
-  const lines = b.split("\n").filter((l) => l.trim() !== "");
-  return lines.length > 0 && lines.every((l) => l.startsWith("> "));
-}
+// ===== 粘贴 HTML → Markdown =====
+// 转换逻辑（纯函数）已独立到 ./htmlToMarkdown.ts；此处仅保留依赖
+// CodeMirror 视图的语义插入。re-export 保持既有导入路径不变。
+export { markdownFromClipboardHtml } from "./htmlToMarkdown";
 
 /**
  * 粘贴语义插入转换结果（替换选区），首尾按需补空行——

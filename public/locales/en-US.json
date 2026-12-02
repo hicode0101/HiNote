@@ -87,7 +87,8 @@
     "undo": "Undo",
     "redo": "Redo",
     "tableCol": "Column",
-    "brFix": "Fix Hard Line Breaks (two trailing spaces)"
+    "brFix": "Fix Hard Line Breaks (two trailing spaces)",
+    "clearFormat": "Clear Formatting"
   },
   "settings": {
     "title": "Settings",
@@ -102,7 +103,9 @@
     "dark": "Dark Mode",
     "close": "Close",
     "autosave": "Auto Save",
-    "autosaveHint": "Save changes automatically; switching files saves silently without asking"
+    "autosaveHint": "Save changes automatically; switching files saves silently without asking",
+    "pasteHtmlToMd": "Paste Rich Text as Markdown",
+    "pasteHtmlToMdHint": "Convert clipboard HTML (tables/headings/bold/links/code blocks) to Markdown on Ctrl+V; turn off to paste as plain text"
   },
   "dialog": {
     "ok": "OK",

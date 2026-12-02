@@ -17,6 +17,7 @@ export interface AppConfig {
   sidebar_collapsed: boolean;
   autosave: boolean;
   word_wrap: boolean;
+  paste_html_to_md: boolean;
 }
 
 /** Text file read result with detected encoding info. */

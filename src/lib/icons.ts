@@ -24,6 +24,7 @@ export const icons: Record<string, string> = {
   bold: `<path d="M8 4.5h5.2a3.2 3.2 0 0 1 0 6.4H8V4.5z"/><path d="M8 10.9h6a3.4 3.4 0 0 1 0 6.8H8v-6.8z"/><path d="M8 4.5v13.2"/>`,
   italic: `<path d="M10 4.5h7M7 19.5h7M14.5 4.5l-5 15"/>`,
   strike: `<path d="M8 4.5h5.2a3.2 3.2 0 0 1 0 6.4H8V4.5z"/><path d="M8 10.9h6a3.4 3.4 0 0 1 0 6.8H8v-6.8z"/><path d="M8 4.5v13.2"/><path d="M4.5 12h15"/>`,
+  clearFormat: `<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>`,
   quote: `<path d="M6.3 16.9c-1.6-1.7-2.3-3.5-2-5.4.5-3.1 2.9-5 5.7-5.6l.5 1.8c-1.9.6-3 1.9-3.2 3.5 1.7-.4 3.2.6 3.2 2.6 0 1.9-1.3 3.3-3.1 3.3-.4 0-.8-.1-1.1-.2z"/><path d="M15.6 16.9c-1.6-1.7-2.3-3.5-2-5.4.5-3.1 2.9-5 5.7-5.6l.5 1.8c-1.9.6-3 1.9-3.2 3.5 1.7-.4 3.2.6 3.2 2.6 0 1.9-1.3 3.3-3.1 3.3-.4 0-.8-.1-1.1-.2z"/>`,
   ul: `<path d="M9.5 6.5h11M9.5 12h11M9.5 17.5h11"/><circle cx="5" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="5" cy="17.5" r="1.3" fill="currentColor" stroke="none"/>`,
   ol: `<path d="M10 6.5h10M10 12h10M10 17.5h10"/><text x="3" y="8.6" font-size="6.6" fill="currentColor" stroke="none" font-family="Segoe UI, sans-serif">1</text><text x="3" y="14.1" font-size="6.6" fill="currentColor" stroke="none" font-family="Segoe UI, sans-serif">2</text><text x="3" y="19.6" font-size="6.6" fill="currentColor" stroke="none" font-family="Segoe UI, sans-serif">3</text>`,

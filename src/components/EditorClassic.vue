@@ -471,9 +471,10 @@ async function onPaste(e: ClipboardEvent): Promise<void> {
       return;
     }
   }
-  // 剪贴板 HTML 含表格（Excel/Word/网页）→ 整体转 Markdown：表格转表格，
-  // 标题/段落/列表一并转换（表格之间的文字不丢失）。这类来源的 text/plain
-  // 常没有列分隔（行粘连），必须走 HTML 解析。
+  // 剪贴板 HTML 含富文本（表格/标题/加粗/链接/代码块，Excel/Word/网页等）→
+  // 整体转 Markdown。这类来源的 text/plain 常没有列分隔（行粘连），必须走
+  // HTML 解析；设置中可关闭（关闭后按纯文本粘贴）。
+  if (!settings.pasteHtmlToMd) return;
   const html = e.clipboardData?.getData("text/html");
   if (!html) return;
   const md = markdownFromClipboardHtml(html);

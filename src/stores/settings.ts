@@ -19,6 +19,8 @@ export const settings = reactive({
   autosave: false,
   /** 文本编辑器自动换行（编辑器顶栏切换，持久化；默认开启）。 */
   wordWrap: true,
+  /** 粘贴富文本时自动转 Markdown（持久化；默认开启，关闭后按纯文本粘贴）。 */
+  pasteHtmlToMd: true,
 });
 
 export async function loadSettings(): Promise<void> {
@@ -32,6 +34,8 @@ export async function loadSettings(): Promise<void> {
     settings.autosave = !!cfg.autosave;
     // 默认开启换行：旧配置文件没有该字段（false）时保持开启而不是关掉
     settings.wordWrap = cfg.word_wrap !== false;
+    // 默认开启富文本粘贴转 Markdown：旧配置没有该字段时同样保持开启
+    settings.pasteHtmlToMd = cfg.paste_html_to_md !== false;
   } catch {
     // Running outside Tauri (browser smoke test) — keep defaults.
   }
@@ -49,6 +53,7 @@ export async function persistSettings(): Promise<void> {
     sidebar_collapsed: settings.sidebarCollapsed,
     autosave: settings.autosave,
     word_wrap: settings.wordWrap,
+    paste_html_to_md: settings.pasteHtmlToMd,
   };
   try {
     await api.saveConfig(cfg);
@@ -94,5 +99,10 @@ export async function updateImagesDir(dir: string): Promise<void> {
 
 export async function updateAutosave(on: boolean): Promise<void> {
   settings.autosave = on;
+  await persistSettings();
+}
+
+export async function updatePasteHtmlToMd(on: boolean): Promise<void> {
+  settings.pasteHtmlToMd = on;
   await persistSettings();
 }

@@ -13,6 +13,7 @@ import {
   insertHorizontalRule,
   insertBr,
   fixHardBreaks,
+  clearSelectionFormatting,
   doUndo,
   doRedo,
 } from "@/lib/markdownActions";
@@ -44,6 +45,7 @@ const midGroup: ToolItem[] = [
   { key: "ul", label: t("toolbar.ul"), icon: "ul", run: bulletList },
   { key: "ol", label: t("toolbar.ol"), icon: "ol", run: numberedList },
   { key: "task", label: t("toolbar.task"), icon: "task", run: taskList },
+  { key: "clearFormat", label: t("toolbar.clearFormat"), icon: "clearFormat", run: clearSelectionFormatting },
 ];
 
 const insertGroup: ToolItem[] = [

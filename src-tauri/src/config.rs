@@ -23,6 +23,8 @@ pub struct AppConfig {
     pub autosave: bool,
     /// 文本编辑器自动换行（编辑器顶栏切换，默认开启）。
     pub word_wrap: bool,
+    /// 粘贴富文本（含表格/标题/加粗/链接/代码块的剪贴板 HTML）时自动转 Markdown（默认开启）。
+    pub paste_html_to_md: bool,
 }
 
 impl Default for AppConfig {
@@ -35,6 +37,7 @@ impl Default for AppConfig {
             sidebar_collapsed: false,
             autosave: false,
             word_wrap: true,
+            paste_html_to_md: true,
         }
     }
 }

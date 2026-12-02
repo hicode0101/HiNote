@@ -87,7 +87,8 @@
     "undo": "撤销",
     "redo": "重做",
     "tableCol": "列",
-    "brFix": "补全换行（行尾两个空格）"
+    "brFix": "补全换行（行尾两个空格）",
+    "clearFormat": "清除格式"
   },
   "settings": {
     "title": "设置",
@@ -102,7 +103,9 @@
     "dark": "深色模式",
     "close": "关闭",
     "autosave": "自动保存",
-    "autosaveHint": "输入与修改后自动保存；切换文件时直接保存，不再询问"
+    "autosaveHint": "输入与修改后自动保存；切换文件时直接保存，不再询问",
+    "pasteHtmlToMd": "粘贴富文本自动转 Markdown",
+    "pasteHtmlToMdHint": "剪贴板含富文本（表格/标题/加粗/链接/代码块）时，Ctrl+V 自动转换为 Markdown 语法插入；关闭后按纯文本粘贴"
   },
   "dialog": {
     "ok": "确定",

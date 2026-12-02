@@ -8,6 +8,7 @@ import {
   updateLanguage,
   updateImagesDir,
   updateAutosave,
+  updatePasteHtmlToMd,
 } from "@/stores/settings";
 import { useDraggableCard } from "@/lib/dialogDrag";
 import Icon from "./Icon.vue";
@@ -32,6 +33,10 @@ function onImagesDirBlur(): void {
 
 function toggleAutosave(): void {
   void updateAutosave(!settings.autosave);
+}
+
+function togglePasteHtmlToMd(): void {
+  void updatePasteHtmlToMd(!settings.pasteHtmlToMd);
 }
 
 function onKeydown(e: KeyboardEvent): void {
@@ -118,6 +123,23 @@ onUnmounted(() => document.removeEventListener("keydown", onKeydown));
                 role="switch"
                 :aria-checked="settings.autosave"
                 @click="toggleAutosave"
+              >
+                <span class="knob"></span>
+              </button>
+            </div>
+
+            <!-- Paste rich text as Markdown -->
+            <div class="setting-row">
+              <div class="row-text">
+                <div class="row-label">{{ t("settings.pasteHtmlToMd") }}</div>
+                <div class="row-hint">{{ t("settings.pasteHtmlToMdHint") }}</div>
+              </div>
+              <button
+                class="switch"
+                :class="{ on: settings.pasteHtmlToMd }"
+                role="switch"
+                :aria-checked="settings.pasteHtmlToMd"
+                @click="togglePasteHtmlToMd"
               >
                 <span class="knob"></span>
               </button>
