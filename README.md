@@ -6,13 +6,13 @@
 
 **一款本地优先的 Markdown 笔记本 —— 极简、快速、纯本地存储**
 
-基于 Tauri 2 + Vue 3 构建的轻量级桌面笔记应用，专注于 Markdown 写作体验。
+基于 Rust + Tauri 2 构建的轻量级桌面笔记应用，专注于 Markdown 写作体验。
 所有笔记以纯文本形式保存在你自己的文件夹里，不依赖任何云服务，无数据库、无锁定。
 
+![Rust](https://img.shields.io/badge/Rust-stable-DEA584?logo=rust&logoColor=white)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-FFC131?logo=tauri&logoColor=black)](https://v2.tauri.app/)
-[![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2B%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/hicode0101/HiNote)
-[![Release](https://img.shields.io/github/v/release/hicode0101/HiNote?label=Release&color=blue)](https://github.com/hicode0101/HiNote/releases/latest)
+[![Release](https://img.shields.io/github/v/release/hicode0101/HiNote?label=Release&color=green)](https://github.com/hicode0101/HiNote/releases/latest)
 
 <br />
 
