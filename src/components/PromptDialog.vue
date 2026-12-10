@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, watch, ref } from "vue";
+import { nextTick, onMounted, onUnmounted, watch, ref } from "vue";
 import { t } from "@/lib/i18n";
 import { dialogState, settleDialog } from "@/stores/dialog";
 import { useDraggableCard } from "@/lib/dialogDrag";
@@ -40,15 +40,26 @@ function cancel(): void {
   settleDialog(dialogState.withInput ? null : "cancel");
 }
 
-function onInputKeydown(e: KeyboardEvent): void {
-  if (e.key === "Enter") {
+// document 级捕获监听：确认框无需先用鼠标点过对话框，Enter=确定、Esc=取消。
+// Esc 走 null（直接关闭）而非取消按钮的 "cancel"——两者在“未保存修改”
+// 对话框里语义不同（留在当前文件 vs 放弃修改）。
+function onDocKeydown(e: KeyboardEvent): void {
+  if (!dialogState.visible) return;
+  // 输入法选字/取消组合时的 Enter/Esc（keyCode 229）不当作对话框快捷键
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === "Escape") {
     e.preventDefault();
+    e.stopPropagation();
+    settleDialog(null);
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    e.stopPropagation();
     ok();
-  } else if (e.key === "Escape") {
-    e.preventDefault();
-    cancel();
   }
 }
+
+onMounted(() => document.addEventListener("keydown", onDocKeydown, true));
+onUnmounted(() => document.removeEventListener("keydown", onDocKeydown, true));
 </script>
 
 <template>
@@ -81,7 +92,6 @@ function onInputKeydown(e: KeyboardEvent): void {
               type="text"
               :placeholder="dialogState.placeholder"
               spellcheck="false"
-              @keydown="onInputKeydown"
             />
             <div class="prompt-actions">
               <button class="btn" @click="cancel">

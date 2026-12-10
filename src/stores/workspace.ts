@@ -151,7 +151,7 @@ function previewImageFile(path: string): void {
   const siblings = findSiblingList(workspace.tree, path);
   const images = (siblings ?? [])
     .filter((n) => n.kind === "file" && isImagePath(n.path))
-    .map((n) => ({ url: displayUrl(n.path), absPath: n.path, name: n.name }));
+    .map((n) => ({ url: displayUrl(n.path, true), absPath: n.path, name: n.name }));
   const index = images.findIndex((img) => img.absPath.toLowerCase() === path.toLowerCase());
   openImagePreview(images, Math.max(index, 0));
 }

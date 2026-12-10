@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import MarkdownIt from "markdown-it";
 import taskListsPlugin from "markdown-it-task-lists";
 import hljs from "highlight.js";
-import { refToAbsPath, displayUrl, assetUrlToAbsPath } from "@/lib/imgSrc";
+import { assetEpoch, refToAbsPath, displayUrl, assetUrlToAbsPath } from "@/lib/imgSrc";
 import { findImageTag } from "@/lib/imageTag";
 import { registerSplitPreview, onPreviewScrolled, syncPreviewFromEditor } from "@/lib/splitSync";
 import { api, isImagePath } from "@/lib/tauri";
@@ -222,10 +222,15 @@ md.renderer.rules.image = (tokens, idx, options, env, self) => {
 function resolveLocalSrc(src: string): string {
   if (!editor.path) return src;
   const abs = refToAbsPath(src, editor.path);
-  return abs ? displayUrl(abs) : src;
+  return abs ? displayUrl(abs, true) : src;
 }
 
-const html = computed(() => md.render(editor.content));
+const html = computed(() => {
+  // 依赖资源纪元：外部增删/覆盖图片文件后（workspace-changed → bump）预览
+  // 重新渲染，img URL 带上新缓存键，删除/修改立即反映而非显示旧缓存
+  void assetEpoch.value;
+  return md.render(editor.content);
+});
 
 /**
  * markdown-it 的 token 改写只覆盖 `![](...)` 语法；markdown 里直接内嵌的
@@ -241,7 +246,7 @@ async function resolveHtmlImages(): Promise<void> {
     const raw = img.getAttribute("src") ?? "";
     if (!raw) continue;
     const abs = refToAbsPath(raw, editor.path);
-    if (abs) img.setAttribute("src", displayUrl(abs));
+    if (abs) img.setAttribute("src", displayUrl(abs, true));
   }
   // 分屏模式：内容变化（打字、切换文档、图片占位替换）后让预览区
   // 重新跟随编辑区顶部可见源码行。

@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import { convertFileSrc, isTauri } from "./tauri";
 
 /** Schemes the webview can load as-is (no local resolution needed). */
@@ -6,9 +7,24 @@ const EXTERNAL_SCHEME_RE = /^(https?|data|asset|blob|file):/i;
 /** 宿主系统的路径分隔符（笔记里的引用兼容两种写法，拼绝对路径用本机的）。 */
 const PATH_SEP = /windows/i.test(navigator.userAgent) ? "\\" : "/";
 
-/** Tauri asset-protocol URLs (`http(s)://asset.localhost/...` on Windows). */
-const ASSET_HTTP_RE = /^(https?):\/\/asset\.localhost\/(.+)$/i;
-const ASSET_SCHEME_RE = /^asset:\/\/localhost\/(.*)$/i;
+/**
+ * Tauri asset-protocol URLs (`http(s)://asset.localhost/...` on Windows,
+ * `asset://localhost/...` elsewhere)。路径段不含查询串（?v=N 缓存穿透参数
+ * 在解析回绝对路径时剥掉）。
+ */
+const ASSET_HTTP_RE = /^(https?):\/\/asset\.localhost\/([^?#]*)(?:[?#].*)?$/i;
+const ASSET_SCHEME_RE = /^asset:\/\/localhost\/([^?#]*)(?:[?#].*)?$/i;
+
+/**
+ * 资源纪元：工作区文件变动（外部增删/覆盖图片等）时 +1。预览侧资产 URL
+ * 追加 `?v=<纪元>`，让 WebView2 缓存失效——删除的图片立即破图、外部覆盖
+ * 的图片立即更新，而不是一直显示旧缓存（重启前一直如此）。
+ */
+export const assetEpoch = ref(0);
+
+export function bumpAssetEpoch(): void {
+  assetEpoch.value++;
+}
 
 function safeDecode(value: string): string {
   try {
@@ -58,9 +74,13 @@ export function absToRef(abs: string, notePath: string): string | null {
   return rest.replace(/\\/g, "/");
 }
 
-/** Webview-loadable URL for a local file (asset protocol inside Tauri). */
-export function displayUrl(absPath: string): string {
-  if (isTauri()) return convertFileSrc(absPath);
+/** Webview-loadable URL for a local file (asset protocol inside Tauri).
+ * bustCache 时追加资源纪元查询串穿透 WebView2 缓存（预览/缩略图用）。 */
+export function displayUrl(absPath: string, bustCache = false): string {
+  if (isTauri()) {
+    const base = convertFileSrc(absPath);
+    return bustCache && assetEpoch.value > 0 ? `${base}?v=${assetEpoch.value}` : base;
+  }
   return absPath;
 }
 

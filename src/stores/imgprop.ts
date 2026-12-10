@@ -166,7 +166,7 @@ export function applyImagePropsFromDialog(): void {
 export function openImagePropsForInsert(rel: string, altDefault: string, id: string): void {
   if (!editor.path) return;
   const abs = refToAbsPath(rel, editor.path) ?? "";
-  const imgUrl = abs ? displayUrl(abs) : rel;
+  const imgUrl = abs ? displayUrl(abs, true) : rel;
   openImageProps({
     id,
     matcher: abs ? { abs, literal: rel } : { literal: rel },
@@ -200,7 +200,7 @@ export function openImagePropsFromMenu(): void {
     height: info.isMd ? "" : info.height,
     natW: info.natW,
     natH: info.natH,
-    imgUrl: abs ? displayUrl(abs) : rawSrc,
+    imgUrl: abs ? displayUrl(abs, true) : rawSrc,
     fileLabel: abs ? baseName(abs) : "image",
     lineFrom: info.lineFrom,
     lineTo: info.lineTo,

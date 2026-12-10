@@ -7,6 +7,7 @@ import { editor, flushSave, handleFileChangedEvent, isDioFile, isMarkdownFile, i
 import { TREE_FILE_TYPE } from "@/lib/dropRef";
 import { toast, ui } from "@/stores/ui";
 import { refreshTree, getCreationDir } from "@/stores/workspace";
+import { bumpAssetEpoch } from "@/lib/imgSrc";
 import { createDocument } from "@/lib/ops";
 import TitleBar from "./components/TitleBar.vue";
 import Sidebar from "./components/Sidebar.vue";
@@ -60,6 +61,9 @@ function scheduleTreeRefresh(): void {
   if (!settings.workspace || treeRefreshTimer) return;
   treeRefreshTimer = setTimeout(() => {
     treeRefreshTimer = null;
+    // 工作区文件变动：资源纪元 +1，预览资产 URL 换缓存键后重渲染——
+    // 外部删除的图片立即破图、外部覆盖的图片立即更新（不再显示旧缓存）
+    bumpAssetEpoch();
     void refreshTree();
   }, 300);
 }

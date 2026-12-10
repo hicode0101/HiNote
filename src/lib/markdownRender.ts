@@ -1,7 +1,7 @@
 import MarkdownIt from "markdown-it";
 import taskListsPlugin from "markdown-it-task-lists";
 import hljs from "highlight.js";
-import { refToAbsPath, displayUrl } from "@/lib/imgSrc";
+import { assetEpoch, refToAbsPath, displayUrl } from "@/lib/imgSrc";
 import { editor } from "@/stores/editor";
 import { hlAuto } from "@/lib/hljsAuto";
 
@@ -23,7 +23,9 @@ const SHELL_SESSION_LANGS = new Set(["shell", "console", "shellsession"]);
 function resolveLocalSrc(src: string): string {
   if (!editor.path) return src;
   const abs = refToAbsPath(src, editor.path);
-  return abs ? displayUrl(abs) : src;
+  // 带资源纪元穿透 WebView2 缓存：外部删改图片后重渲染即时反映
+  void assetEpoch.value;
+  return abs ? displayUrl(abs, true) : src;
 }
 
 export const md: MarkdownIt = new MarkdownIt({
@@ -130,6 +132,6 @@ export function resolveLocalImagesIn(root: HTMLElement | null): void {
     const raw = img.getAttribute("src") ?? "";
     if (!raw) continue;
     const abs = refToAbsPath(raw, editor.path);
-    if (abs) img.setAttribute("src", displayUrl(abs));
+    if (abs) img.setAttribute("src", displayUrl(abs, true));
   }
 }
