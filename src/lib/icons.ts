@@ -34,6 +34,8 @@ export const icons: Record<string, string> = {
   codeblock: `<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M10 9.5 7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/>`,
   link: `<path d="M10.2 13.8a4 4 0 0 1 0-5.6l2.4-2.4a4 4 0 0 1 5.6 5.6l-1.4 1.4"/><path d="M13.8 10.2a4 4 0 0 1 0 5.6l-2.4 2.4a4 4 0 0 1-5.6-5.6l1.4-1.4"/>`,
   image: `<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17.5l4.5-4.5 3 3 3.5-3.5 3.5 3.5"/>`,
+  // HTML <img> 插入：图片框内 IMG 字样，与 Markdown 图片图标区分
+  imgTag: `<rect x="3.5" y="5" width="17" height="14" rx="2"/><text x="12" y="15.2" text-anchor="middle" font-size="7.2" font-weight="700" fill="currentColor" stroke="none" font-family="Segoe UI, sans-serif">IMG</text>`,
   table: `<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M9.7 9.5v10M16 9.5v10"/>`,
   hr: `<path d="M4 12h16"/>`,
   br: `<path d="M20 5.5v4.5a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8.5 10 5 13.5l3.5 3.5"/>`,

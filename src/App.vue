@@ -24,6 +24,8 @@ import AboutDialog from "./components/AboutDialog.vue";
 import PromptDialog from "./components/PromptDialog.vue";
 import ContextMenu from "./components/ContextMenu.vue";
 import ImagePreview from "./components/ImagePreview.vue";
+import ImagePickerDialog from "./components/ImagePickerDialog.vue";
+import ImagePropertiesDialog from "./components/ImagePropertiesDialog.vue";
 import Icon from "./components/Icon.vue";
 import { printDocument, printActivePdf } from "@/lib/printActions";
 
@@ -177,6 +179,8 @@ onUnmounted(() => {
     <PromptDialog />
     <ContextMenu />
     <ImagePreview />
+    <ImagePickerDialog />
+    <ImagePropertiesDialog />
 
     <!-- Global toast (formatter results, errors) -->
     <transition name="fade">
@@ -300,5 +304,7 @@ onUnmounted(() => {
   color: var(--text-primary);
   user-select: text;
   word-break: break-all;
+  /* 纯提示不可交互：不拦截下层（对话框按钮等）的点击 */
+  pointer-events: none;
 }
 </style>

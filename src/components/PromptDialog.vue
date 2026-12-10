@@ -3,6 +3,7 @@ import { nextTick, watch, ref } from "vue";
 import { t } from "@/lib/i18n";
 import { dialogState, settleDialog } from "@/stores/dialog";
 import { useDraggableCard } from "@/lib/dialogDrag";
+import Icon from "./Icon.vue";
 
 const inputEl = ref<HTMLInputElement | null>(null);
 
@@ -56,33 +57,45 @@ function onInputKeydown(e: KeyboardEvent): void {
       <!-- 遮罩层不响应点击：必须通过对话框内按钮（或 Esc）显式关闭，防止误触 -->
       <div v-if="dialogState.visible" class="prompt-overlay">
         <div class="prompt-panel" role="dialog" :style="cardStyle">
-          <!-- 标题栏作为拖动把手，可拖动整个对话框 -->
-          <h3 class="prompt-title" @pointerdown="onHeaderPointerDown">{{ dialogState.title }}</h3>
-          <p v-if="dialogState.message" class="prompt-message">
-            {{ dialogState.message }}
-          </p>
-          <input
-            v-if="dialogState.withInput"
-            ref="inputEl"
-            v-model="dialogState.value"
-            class="text-input prompt-input"
-            type="text"
-            :placeholder="dialogState.placeholder"
-            spellcheck="false"
-            @keydown="onInputKeydown"
-          />
-          <div class="prompt-actions">
-            <button class="btn" @click="cancel">
-              {{ dialogState.cancelText || t("dialog.cancel") }}
-            </button>
+          <!-- 标题栏（含右上角关闭按钮）= 拖动把手：标题到面板顶边的整个区域都可拖动 -->
+          <header class="prompt-header" @pointerdown="onHeaderPointerDown">
+            <h3 class="prompt-title">{{ dialogState.title }}</h3>
             <button
-              class="btn"
-              :class="dialogState.danger ? 'danger' : 'primary'"
-              :disabled="dialogState.withInput && !dialogState.value.trim()"
-              @click="ok"
+              class="icon-btn"
+              type="button"
+              :aria-label="t('settings.close')"
+              @click="cancel"
             >
-              {{ dialogState.okText || t("dialog.ok") }}
+              <Icon name="dismiss" :size="16" />
             </button>
+          </header>
+          <div class="prompt-body">
+            <p v-if="dialogState.message" class="prompt-message">
+              {{ dialogState.message }}
+            </p>
+            <input
+              v-if="dialogState.withInput"
+              ref="inputEl"
+              v-model="dialogState.value"
+              class="text-input prompt-input"
+              type="text"
+              :placeholder="dialogState.placeholder"
+              spellcheck="false"
+              @keydown="onInputKeydown"
+            />
+            <div class="prompt-actions">
+              <button class="btn" @click="cancel">
+                {{ dialogState.cancelText || t("dialog.cancel") }}
+              </button>
+              <button
+                class="btn"
+                :class="dialogState.danger ? 'danger' : 'primary'"
+                :disabled="dialogState.withInput && !dialogState.value.trim()"
+                @click="ok"
+              >
+                {{ dialogState.okText || t("dialog.ok") }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -104,24 +117,37 @@ function onInputKeydown(e: KeyboardEvent): void {
 .prompt-panel {
   width: 400px;
   max-width: calc(100vw - 48px);
-  padding: 22px 24px 18px;
+  padding: 0;
   border: 1px solid var(--stroke);
   border-radius: var(--radius-md);
   background: var(--bg-layer);
   box-shadow: var(--shadow-dialog);
 }
 
-.prompt-title {
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 650;
-  /* 标题栏 = 拖动把手 */
+/* 标题栏（含右上角关闭按钮）= 拖动把手，覆盖到面板顶边的整个区域 */
+.prompt-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px 0 24px;
   cursor: grab;
   user-select: none;
 }
 
+.prompt-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.prompt-body {
+  padding: 2px 24px 18px;
+}
+
 .prompt-message {
-  margin: 0 0 6px;
+  margin: 10px 0 0;
   font-size: 13px;
   line-height: 1.6;
   color: var(--text-secondary);

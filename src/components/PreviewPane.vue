@@ -4,11 +4,12 @@ import MarkdownIt from "markdown-it";
 import taskListsPlugin from "markdown-it-task-lists";
 import hljs from "highlight.js";
 import { refToAbsPath, displayUrl, assetUrlToAbsPath } from "@/lib/imgSrc";
+import { findImageTag } from "@/lib/imageTag";
 import { registerSplitPreview, onPreviewScrolled, syncPreviewFromEditor } from "@/lib/splitSync";
 import { api, isImagePath } from "@/lib/tauri";
 import { editor } from "@/stores/editor";
 import { activateFile } from "@/stores/workspace";
-import { openEditorMenu, showToast } from "@/stores/ui";
+import { openEditorMenu, showToast, type EditorImageInfo } from "@/stores/ui";
 import { t } from "@/lib/i18n";
 import { openFromContainer } from "@/stores/imgpreview";
 import { hlAuto } from "@/lib/hljsAuto";
@@ -26,20 +27,57 @@ function onDblClick(e: MouseEvent): void {
 }
 
 // Read-only surface: clipboard menu with copy only (paste stays grayed).
-// 命中图片时携带图片信息，供“删除图片”菜单项使用：
+// 命中图片时携带图片信息，供“删除图片”“属性”菜单项使用：
 // - 本地图片解析出绝对路径（asset URL → path），工作区内图片可联动删除物理文件；
-// - 外部 http/data 图片仅传原始 src，删除时按字面量移除文档引用。
+// - 外部 http/data 图片仅传原始 src，删除/定位时按字面量移除或匹配文档引用；
+// - 属性详情（alt/宽高/原始尺寸/命中块行范围）供“属性”对话框回填与源码定位。
 function onContextMenu(e: MouseEvent): void {
   e.preventDefault();
   const img = (e.target as Element).closest("img");
   const rawSrc = img?.getAttribute("src") ?? "";
   const abs = rawSrc ? assetUrlToAbsPath(rawSrc) : null;
+  let imageInfo: EditorImageInfo | null = null;
+  if (img) {
+    // img 是行内元素，自身无 data-line；取最近块级祖先的源码行范围
+    let lineFrom = 0;
+    let lineTo = 0;
+    const block = img.closest("[data-line]");
+    if (block) {
+      const lineStart = Number(block.getAttribute("data-line"));
+      const lineEndAttr = block.getAttribute("data-line-end");
+      lineFrom = lineStart + 1;
+      lineTo = lineEndAttr !== null ? Number(lineEndAttr) : lineStart + 1;
+    }
+    // 源码形式检测：在命中块的源码行里找到图片引用，判断是 HTML <img> 还是
+    // Markdown 图片（两者在预览 DOM 里都是 <img>，属性对话框字段不同）
+    let isMd = false;
+    if (lineFrom > 0) {
+      const blockLines = editor.content.split("\n").slice(lineFrom - 1, lineTo);
+      const hit =
+        findImageTag(blockLines, (d) => d.trim() === rawSrc.trim()) ??
+        findImageTag(blockLines, () => true);
+      if (hit) isMd = !hit.html;
+    }
+    imageInfo = {
+      imgId: img.getAttribute("data-img-id"),
+      alt: img.getAttribute("alt") ?? "",
+      titleAttr: img.getAttribute("title") ?? "",
+      width: img.getAttribute("width") ?? "",
+      height: img.getAttribute("height") ?? "",
+      natW: img.naturalWidth,
+      natH: img.naturalHeight,
+      lineFrom,
+      lineTo,
+      isMd,
+    };
+  }
   openEditorMenu(e.clientX, e.clientY, {
     clipboardOnly: true,
     canPaste: false,
     onImage: !!img,
     imageFile: abs && isImagePath(abs) ? abs : null,
     imageSrc: rawSrc || null,
+    imageInfo,
   });
 }
 
@@ -115,14 +153,16 @@ const md: MarkdownIt = new MarkdownIt({
 });
 md.use(taskListsPlugin, { enabled: true });
 
-// 分屏滚动同步锚点：给块级开标签标注源码起始行号（0 基），渲染为
-// data-line 属性，供 splitSync 把滚动位置映射回源码行。仅开标签
+// 分屏滚动同步锚点：给块级开标签标注源码行范围（0 基，含起点不含终点），
+// 渲染为 data-line / data-line-end 属性，供 splitSync 把滚动位置映射回源码行；
+// 行范围同时供预览右键“属性”在命中块内精确定位源码标签。仅开标签
 // （nesting !== -1）经 renderToken 输出属性；fence/html_block 等自渲染
 // token 不产出锚点，同步时自动落到最近的上方锚点。
 md.core.ruler.push("hinote_data_line", (state) => {
   for (const token of state.tokens) {
     if (token.map && token.nesting !== -1) {
       token.attrSet("data-line", String(token.map[0]));
+      token.attrSet("data-line-end", String(token.map[1]));
     }
   }
 });
@@ -137,7 +177,20 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     : self.renderToken(tokens, idx, options);
   const map = tokens[idx].map;
   if (!map) return html;
-  return html.replace("<pre", `<pre data-line="${map[0]}"`);
+  return html.replace("<pre", `<pre data-line="${map[0]}" data-line-end="${map[1]}"`);
+};
+
+// html_block 的内容原样输出（属性丢失）。包一层带行号锚点的容器，让块级
+// HTML（<br/>、<a>、<img> 等）也有 data-line/data-line-end，可被右键“属性”
+// 在命中块内定位源码标签（与 lib/markdownRender.ts 的处理一致）。
+const defaultHtmlBlock = md.renderer.rules.html_block;
+md.renderer.rules.html_block = (tokens, idx, options, env, self) => {
+  const blockHtml = defaultHtmlBlock
+    ? defaultHtmlBlock(tokens, idx, options, env, self)
+    : self.renderToken(tokens, idx, options);
+  const map = tokens[idx].map;
+  if (!map) return blockHtml;
+  return `<div class="md-htmlblock" data-line="${map[0]}" data-line-end="${map[1]}">${blockHtml}</div>`;
 };
 
 // Inline code gets auto-detected highlighting too (short snippets only).

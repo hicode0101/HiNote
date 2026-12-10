@@ -18,6 +18,7 @@ import {
   doRedo,
 } from "@/lib/markdownActions";
 import { pickAndInsertImage } from "@/lib/ops";
+import { openImagePicker } from "@/stores/imgpick";
 import Icon from "./Icon.vue";
 
 interface ToolItem {
@@ -53,6 +54,7 @@ const insertGroup: ToolItem[] = [
   { key: "codeblock", label: t("toolbar.codeblock"), icon: "codeblock", run: insertCodeBlock },
   { key: "link", label: t("toolbar.link"), icon: "link", run: insertLink },
   { key: "image", label: t("toolbar.image"), icon: "image", run: () => void pickAndInsertImage() },
+  { key: "imgTag", label: t("toolbar.imgTag"), icon: "imgTag", run: openImagePicker },
   { key: "table", label: t("toolbar.table"), icon: "table", run: insertTable },
   { key: "hr", label: t("toolbar.hr"), icon: "hr", run: insertHorizontalRule },
   { key: "brFix", label: t("toolbar.brFix"), icon: "brFix", run: fixHardBreaks },

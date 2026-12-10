@@ -44,7 +44,7 @@ function openHomepage(): void {
           <header class="about-header" @pointerdown="onHeaderPointerDown">
             <h2 class="about-title">{{ t("about.title") }}</h2>
             <button
-              class="about-close"
+              class="icon-btn"
               type="button"
               :aria-label="t('settings.close')"
               @click="ui.aboutOpen = false"
@@ -104,19 +104,19 @@ function openHomepage(): void {
   flex-direction: column;
   width: 560px;
   max-width: calc(100vw - 48px);
-  padding: 20px 24px 0;
+  padding: 0;
   background: var(--bg-layer);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-dialog);
 }
 
+/* 标题栏（含右上角关闭按钮）= 拖动把手，覆盖到面板顶边的整个区域 */
 .about-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 2px;
-  /* 标题栏 = 拖动把手 */
+  padding: 16px 16px 4px 24px;
   cursor: grab;
   user-select: none;
 }
@@ -127,28 +127,6 @@ function openHomepage(): void {
   margin: 0;
   font-size: 20px;
   font-weight: 650;
-}
-
-.about-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-.about-close:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-.about-close:active {
-  background: var(--bg-active);
 }
 
 .about-body {
@@ -217,7 +195,6 @@ function openHomepage(): void {
 .about-footer {
   display: flex;
   justify-content: flex-end;
-  margin: 0 -24px;
   padding: 14px 24px;
   border-top: 1px solid var(--stroke);
 }

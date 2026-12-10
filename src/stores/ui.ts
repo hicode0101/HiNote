@@ -14,6 +14,27 @@ interface FloatingMenuState {
   y: number;
 }
 
+/** 预览命中的图片详情：“属性”菜单回填与源码定位用。 */
+export interface EditorImageInfo {
+  /** 插入时分配的 data-img-id（按 ID 精确定位源码引用）；无则 null。 */
+  imgId: string | null;
+  /** 文档 alt 属性当前值（Markdown 形式取链接文字）。 */
+  alt: string;
+  /** 悬停标题（Markdown 形式的 title / DOM title 属性）。 */
+  titleAttr: string;
+  /** HTML 形式的 width/height 属性值（未设置为空串）。 */
+  width: string;
+  height: string;
+  /** 图片原始像素尺寸（预览 DOM 已加载，直接可读）。 */
+  natW: number;
+  natH: number;
+  /** 命中块源码行范围（1 基闭区间；0 = 未知 → 全文档兜底定位）。 */
+  lineFrom: number;
+  lineTo: number;
+  /** true = 源码为 Markdown 图片 `![alt](src "title")`（属性对话框只有 alt/title）。 */
+  isMd: boolean;
+}
+
 /** Editor context menu: full menu (editor), clipboard-only (preview) or PDF (copy+print). */
 export interface EditorMenuState extends FloatingMenuState {
   clipboardOnly: boolean;
@@ -27,6 +48,8 @@ export interface EditorMenuState extends FloatingMenuState {
   imageFile: string | null;
   /** 预览 DOM 上的原始 src（外部图片按字面量匹配文档引用）。 */
   imageSrc: string | null;
+  /** 命中图片的属性详情（“属性”菜单用）；未命中图片为 null。 */
+  imageInfo: EditorImageInfo | null;
 }
 
 export const ui = reactive({
@@ -44,6 +67,7 @@ export const ui = reactive({
     onImage: false,
     imageFile: null,
     imageSrc: null,
+    imageInfo: null,
   } as EditorMenuState,
 });
 
@@ -73,6 +97,7 @@ export function openEditorMenu(
     onImage?: boolean;
     imageFile?: string | null;
     imageSrc?: string | null;
+    imageInfo?: EditorImageInfo | null;
   } = {}
 ): void {
   ui.contextMenu.visible = false;
@@ -85,6 +110,7 @@ export function openEditorMenu(
   ui.editorMenu.onImage = !!opts.onImage;
   ui.editorMenu.imageFile = opts.imageFile ?? null;
   ui.editorMenu.imageSrc = opts.imageSrc ?? null;
+  ui.editorMenu.imageInfo = opts.imageInfo ?? null;
 }
 
 export function closeEditorMenu(): void {

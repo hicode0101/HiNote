@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { t } from "@/lib/i18n";
 import { ui, closeContextMenu, closeEditorMenu } from "@/stores/ui";
 import { editor, reloadActiveFile } from "@/stores/editor";
+import { openImagePropsFromMenu } from "@/stores/imgprop";
 import { settings } from "@/stores/settings";
 import { refreshTree } from "@/stores/workspace";
 import { createDocument, createFolder, renameNode, deleteNode, revealNode } from "@/lib/ops";
@@ -103,12 +104,19 @@ const editorItems = computed<EditorMenuItem[]>(() => {
   // Clipboard-only menu (preview pane: copy enabled, paste grayed). Recomputed
   // on every open so the DOM-selection state is fresh. 删除图片仅在右键命中
   // 图片时可点；点击后先移除文档引用，工作区内图片再确认是否删物理文件。
+  // “属性”同样仅命中图片时可点：弹出与 Img图片 插入流程共用的属性对话框。
   if (ui.editorMenu.clipboardOnly) {
     const sel = window.getSelection()?.toString() ?? "";
     return [
       { key: "copy", label: t("editmenu.copy"), shortcut: "Ctrl+C", disabled: !sel, action: () => void copySelectionText() },
       { key: "paste", label: t("editmenu.paste"), shortcut: "Ctrl+V", disabled: !ui.editorMenu.canPaste, action: () => void pasteFromClipboardIntoActive() },
       sep("sepImage"),
+      {
+        key: "imageProps",
+        label: t("editmenu.imageProperties"),
+        disabled: !ui.editorMenu.onImage,
+        action: () => openImagePropsFromMenu(),
+      },
       {
         key: "deleteImage",
         label: t("editmenu.deleteImage"),
