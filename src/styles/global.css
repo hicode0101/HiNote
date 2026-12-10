@@ -306,6 +306,9 @@ body {
 }
 .md-preview img {
   max-width: 100%;
+  /* 超出容器宽度时按宽度等比缩小：width/height 属性只提供宽高比基准，
+     缺 height:auto 会把高度钳在属性值上导致拉伸变形 */
+  height: auto;
   border-radius: var(--radius-sm);
 }
 .md-preview blockquote {
