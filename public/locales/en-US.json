@@ -39,6 +39,7 @@
     "delete": "Delete",
     "reveal": "Reveal in File Explorer",
     "refresh": "Refresh",
+    "showHidden": "Show Hidden Files",
     "newText": "New Text File",
     "newDio": "New Flowchart"
   },

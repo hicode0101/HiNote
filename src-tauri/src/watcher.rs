@@ -24,8 +24,8 @@ pub struct WatcherSession {
 
 const DEBOUNCE_MS: u64 = 600;
 
-fn snapshot_tree(root: &Path) -> Option<String> {
-    let tree = read_dir_recursive(root, 0).ok()?;
+fn snapshot_tree(root: &Path, show_hidden: bool) -> Option<String> {
+    let tree = read_dir_recursive(root, 0, show_hidden).ok()?;
     serde_json::to_string(&tree).ok()
 }
 
@@ -63,7 +63,16 @@ pub fn watch_workspace(app: &AppHandle, root: &PathBuf) -> Option<WatcherSession
         return None;
     }
 
-    let cache = Arc::new(Mutex::new(snapshot_tree(root)));
+    // Baseline snapshot follows the current "show hidden files" setting so the
+    // diff matches what the frontend tree actually displays.
+    let initial_hidden = app
+        .state::<AppState>()
+        .config
+        .lock()
+        .ok()
+        .map(|c| c.show_hidden_files)
+        .unwrap_or(true);
+    let cache = Arc::new(Mutex::new(snapshot_tree(root, initial_hidden)));
     let thread_root = root.clone();
     let thread_cache = Arc::clone(&cache);
     let app = app.clone();
@@ -97,7 +106,14 @@ pub fn watch_workspace(app: &AppHandle, root: &PathBuf) -> Option<WatcherSession
 
             // Tree diff → emit only when the tree actually changed (our own
             // note writes only touch mtime and don't cause refresh churn).
-            let Some(json) = snapshot_tree(&thread_root) else { continue };
+            let show_hidden = app
+                .state::<AppState>()
+                .config
+                .lock()
+                .ok()
+                .map(|c| c.show_hidden_files)
+                .unwrap_or(true);
+            let Some(json) = snapshot_tree(&thread_root, show_hidden) else { continue };
             let Ok(mut guard) = thread_cache.lock() else { return };
             if guard.as_deref() == Some(json.as_str()) {
                 continue;
@@ -164,7 +180,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("note.md"), "# hi").unwrap();
-        let json = snapshot_tree(&dir);
+        let json = snapshot_tree(&dir, true);
         assert!(json.is_some());
         assert!(json.unwrap().contains("note.md"));
         let _ = std::fs::remove_dir_all(&dir);

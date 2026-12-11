@@ -39,6 +39,7 @@
     "delete": "删除",
     "reveal": "在资源管理器中显示",
     "refresh": "刷新",
+    "showHidden": "显示隐藏文件",
     "newText": "新建文本",
     "newDio": "新建流程图"
   },

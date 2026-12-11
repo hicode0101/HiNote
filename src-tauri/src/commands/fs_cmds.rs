@@ -31,6 +31,13 @@ pub(crate) fn is_ignored_dir(name: &str) -> bool {
     name.starts_with('.') || IGNORED_DIRS.contains(&lower.as_str())
 }
 
+/// 树构建用：node_modules 等噪音目录始终跳过；`.` 开头的目录仅在
+/// “不显示隐藏文件”时跳过（跟随设置 `show_hidden_files`）。
+fn dir_skipped(name: &str, show_hidden: bool) -> bool {
+    let lower = name.to_lowercase();
+    (!show_hidden && name.starts_with('.')) || IGNORED_DIRS.contains(&lower.as_str())
+}
+
 /// Extension → file-type id. `None` = not shown in the tree.
 /// Mirrors HiEditor's language registry: markdown/txt plus the 16 code
 /// languages, JSON/XML, PDF and images.
@@ -69,7 +76,11 @@ pub(crate) fn file_type_of(p: &Path) -> Option<&'static str> {
     })
 }
 
-pub(crate) fn read_dir_recursive(dir: &Path, depth: usize) -> Result<Vec<TreeNode>, String> {
+pub(crate) fn read_dir_recursive(
+    dir: &Path,
+    depth: usize,
+    show_hidden: bool,
+) -> Result<Vec<TreeNode>, String> {
     // Hard depth cap to avoid pathological trees.
     if depth > 10 {
         return Ok(vec![]);
@@ -87,10 +98,10 @@ pub(crate) fn read_dir_recursive(dir: &Path, depth: usize) -> Result<Vec<TreeNod
         let name = entry.file_name().to_string_lossy().to_string();
         let file_type = entry.file_type().map_err(|e| e.to_string())?;
         if file_type.is_dir() {
-            if is_ignored_dir(&name) {
+            if dir_skipped(&name, show_hidden) {
                 continue;
             }
-            let children = read_dir_recursive(&path, depth + 1)?;
+            let children = read_dir_recursive(&path, depth + 1, show_hidden)?;
             dirs.push(TreeNode {
                 name,
                 path: path.to_string_lossy().to_string(),
@@ -119,12 +130,12 @@ pub(crate) fn read_dir_recursive(dir: &Path, depth: usize) -> Result<Vec<TreeNod
 }
 
 #[tauri::command]
-pub fn read_tree(root: String) -> Result<Vec<TreeNode>, String> {
+pub fn read_tree(root: String, show_hidden: bool) -> Result<Vec<TreeNode>, String> {
     let root = PathBuf::from(&root);
     if !root.is_dir() {
         return Err("workspace_not_found".into());
     }
-    read_dir_recursive(&root, 0)
+    read_dir_recursive(&root, 0, show_hidden)
 }
 
 /// Reject any path that escapes the workspace: no `..` components allowed,

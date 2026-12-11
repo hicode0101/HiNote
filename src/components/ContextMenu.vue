@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { ui, closeContextMenu, closeEditorMenu } from "@/stores/ui";
 import { editor, reloadActiveFile } from "@/stores/editor";
 import { openImagePropsFromMenu } from "@/stores/imgprop";
-import { settings } from "@/stores/settings";
+import { settings, toggleShowHiddenFiles } from "@/stores/settings";
 import { refreshTree } from "@/stores/workspace";
 import { createDocument, createFolder, renameNode, deleteNode, revealNode } from "@/lib/ops";
 import { formatDocument } from "@/lib/formatActions";
@@ -35,6 +35,19 @@ interface MenuItem {
 }
 
 const items = computed<MenuItem[]>(() => {
+  // 显示/隐藏文件切换项：勾选 = 当前显示（图2），斜眼 = 当前隐藏（图1）。
+  // 工作区树的三个分支（空白区/文件夹/文件）都提供，随手可切。
+  // 隐藏文件由后端建树时纳入/排除，切换后需重新拉取目录树。
+  const showHiddenItem: MenuItem = {
+    key: "showHidden",
+    label: t("menu.showHidden"),
+    icon: settings.showHiddenFiles ? "check" : "eyeOff",
+    action: () =>
+      void (async () => {
+        await toggleShowHiddenFiles();
+        await refreshTree();
+      })(),
+  };
   const node = target.value;
   if (!node) {
     // Workspace root
@@ -44,6 +57,7 @@ const items = computed<MenuItem[]>(() => {
       { key: "newDio", label: t("menu.newDio"), icon: "flowchartPlus", action: () => createDocument(settings.workspace!, "dio") },
       { key: "newFolder", label: t("menu.newFolder"), icon: "folderPlus", action: () => createFolder(settings.workspace!) },
       { key: "reveal", label: t("menu.reveal"), icon: "open", action: () => revealNode(null) },
+      showHiddenItem,
       { key: "sep1", label: "", icon: "", separator: true, action: () => undefined },
       { key: "refresh", label: t("menu.refresh"), icon: "refresh", action: () => void refreshTree() },
     ];
@@ -56,6 +70,7 @@ const items = computed<MenuItem[]>(() => {
       { key: "newFolder", label: t("menu.newFolder"), icon: "folderPlus", action: () => createFolder(node.path) },
       { key: "rename", label: t("menu.rename"), icon: "edit", action: () => renameNode(node) },
       { key: "reveal", label: t("menu.reveal"), icon: "open", action: () => revealNode(node) },
+      showHiddenItem,
       { key: "sep1", label: "", icon: "", separator: true, action: () => undefined },
       { key: "refresh", label: t("menu.refresh"), icon: "refresh", action: () => void refreshTree() },
       { key: "sep2", label: "", icon: "", separator: true, action: () => undefined },
@@ -65,6 +80,7 @@ const items = computed<MenuItem[]>(() => {
   return [
     { key: "rename", label: t("menu.rename"), icon: "edit", action: () => renameNode(node) },
     { key: "reveal", label: t("menu.reveal"), icon: "open", action: () => revealNode(node) },
+    showHiddenItem,
     { key: "sep1", label: "", icon: "", separator: true, action: () => undefined },
     { key: "refresh", label: t("menu.refresh"), icon: "refresh", action: () => void refreshTree() },
     { key: "sep2", label: "", icon: "", separator: true, action: () => undefined },

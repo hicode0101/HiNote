@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { t } from "@/lib/i18n";
-import { workspace, activateFile, getCreationDir } from "@/stores/workspace";
+import { workspace, visibleNodes, activateFile, getCreationDir } from "@/stores/workspace";
 import { settings, persistSettings, toggleSidebar } from "@/stores/settings";
 import { api, baseName, isTauri, joinPath, type SearchHit } from "@/lib/tauri";
 import { langIcon, langColorClass, type LangId } from "@/lib/languages";
@@ -15,7 +15,9 @@ const workspaceName = computed(() =>
 
 const filtered = computed(() => {
   const q = workspace.filter.trim().toLowerCase();
-  if (!q) return workspace.tree;
+  // 隐藏文件过滤（`.` 开头）在搜索匹配之前做，两层过滤互不影响
+  const base = visibleNodes(workspace.tree);
+  if (!q) return base;
   const match = (nodes: typeof workspace.tree): typeof workspace.tree => {
     const out: typeof workspace.tree = [];
     for (const node of nodes) {
@@ -30,7 +32,7 @@ const filtered = computed(() => {
     }
     return out;
   };
-  return match(workspace.tree);
+  return match(base);
 });
 
 // ---------------------------------------------------------------------------

@@ -62,4 +62,8 @@ export const icons: Record<string, string> = {
   // Flowchart: rounded start block, decision diamond, connector arrows
   flowchart: `<rect x="3.5" y="4" width="7.5" height="4.6" rx="1.2"/><path d="M11 13.2l3.4-2.6 3.4 2.6-3.4 2.6z"/><rect x="13.4" y="4.2" width="4.6" height="4.2" rx="2.1"/><path d="M7.2 8.6v3.1a1.4 1.4 0 0 0 1.4 1.4h2.4"/><path d="M14.4 8.4v2.2"/><path d="M14.4 15.8v2.7h-6"/><path d="M8.4 18.5 6.6 17.2v2.6z" fill="currentColor" stroke="none"/>`,
   flowchartPlus: `<rect x="3.5" y="4" width="7.5" height="4.6" rx="1.2"/><path d="M11 13.2l3.4-2.6 3.4 2.6-3.4 2.6z"/><rect x="13.4" y="4.2" width="4.6" height="4.2" rx="2.1"/><path d="M7.2 8.6v3.1a1.4 1.4 0 0 0 1.4 1.4h2.4"/><path d="M14.4 8.4v2.2"/><path d="M14.4 15.8v2.7h-6"/><path d="M8.4 18.5 6.6 17.2v2.6z" fill="currentColor" stroke="none"/><path d="M18.4 14.2v5M15.9 16.7h5"/>`,
+  // 勾选（菜单选中态：当前显示隐藏文件）
+  check: `<path d="M5 12.6l4.3 4.3L19 7.2"/>`,
+  // 斜眼（当前不显示隐藏文件）
+  eyeOff: `<path d="M4.2 4.2l15.6 15.6"/><path d="M9.9 5.4A9.9 9.9 0 0 1 12 5.2c3.8 0 6.8 1.9 9 5.5a13 13 0 0 1-2.5 3.1M6.4 6.5A12 12 0 0 0 3 10.7a13.7 13.7 0 0 0 2.4 3.2"/><path d="M9.5 9.9a3.4 3.4 0 0 0 4.7 4.6"/>`,
 };

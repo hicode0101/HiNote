@@ -25,6 +25,8 @@ pub struct AppConfig {
     pub word_wrap: bool,
     /// 粘贴富文本（含表格/标题/加粗/链接/代码块的剪贴板 HTML）时自动转 Markdown（默认开启）。
     pub paste_html_to_md: bool,
+    /// 工作区树是否显示隐藏文件（`.` 开头；默认显示）。
+    pub show_hidden_files: bool,
 }
 
 impl Default for AppConfig {
@@ -38,6 +40,7 @@ impl Default for AppConfig {
             autosave: false,
             word_wrap: true,
             paste_html_to_md: true,
+            show_hidden_files: true,
         }
     }
 }

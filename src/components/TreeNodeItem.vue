@@ -3,7 +3,7 @@ import { computed } from "vue";
 import type { TreeNode } from "@/lib/tauri";
 import { langIcon, langColorClass, type LangId } from "@/lib/languages";
 import { setTreeFileData } from "@/lib/dropRef";
-import { workspace, toggleExpand, activateFile } from "@/stores/workspace";
+import { workspace, visibleNodes, toggleExpand, activateFile } from "@/stores/workspace";
 import { openContextMenu } from "@/stores/ui";
 import Icon from "./Icon.vue";
 
@@ -28,6 +28,8 @@ const expanded = computed(
   () => props.filterActive || workspace.expanded.has(props.node.path)
 );
 const active = computed(() => workspace.activePath === props.node.path);
+// 子级同样按“显示隐藏文件”开关过滤（顶层在 Sidebar 过滤，逐层递归覆盖全树）
+const visibleChildren = computed(() => visibleNodes(props.node.children));
 
 function onClick(): void {
   // 点选高亮（悬停同款背景），同时作为顶部/欢迎页新建按钮的默认位置依据
@@ -80,16 +82,16 @@ function onDragStart(e: DragEvent): void {
       <span class="row-label" :title="node.name">{{ node.name }}</span>
     </div>
 
-    <ul v-if="isDir && expanded && node.children.length" class="tree-children">
+    <ul v-if="isDir && expanded && visibleChildren.length" class="tree-children">
       <TreeNodeItem
-        v-for="child in node.children"
+        v-for="child in visibleChildren"
         :key="child.path"
         :node="child"
         :depth="depth + 1"
         :filter-active="filterActive"
       />
     </ul>
-    <div v-else-if="isDir && expanded && !node.children.length" class="empty-child" :style="{ paddingLeft: 8 + (depth + 1) * 18 + 14 + 'px' }"></div>
+    <div v-else-if="isDir && expanded && !visibleChildren.length" class="empty-child" :style="{ paddingLeft: 8 + (depth + 1) * 18 + 14 + 'px' }"></div>
   </li>
 </template>
 

@@ -18,6 +18,7 @@ export interface AppConfig {
   autosave: boolean;
   word_wrap: boolean;
   paste_html_to_md: boolean;
+  show_hidden_files: boolean;
 }
 
 /** Text file read result with detected encoding info. */
@@ -60,7 +61,8 @@ export function isTauri(): boolean {
 export const api = {
   getConfig: () => invoke<AppConfig>("get_config"),
   saveConfig: (config: AppConfig) => invoke<void>("save_config", { config }),
-  readTree: (root: string) => invoke<TreeNode[]>("read_tree", { root }),
+  readTree: (root: string, showHidden: boolean) =>
+    invoke<TreeNode[]>("read_tree", { root, showHidden }),
   /** 全文搜索：文件 / 文件夹名 + 文本类文件内容（后端线程执行，带限额）。 */
   searchWorkspace: (query: string, limit?: number) =>
     invoke<SearchOut>("search_workspace", { query, limit: limit ?? null }),

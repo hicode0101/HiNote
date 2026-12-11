@@ -7,6 +7,12 @@ import { editor, flushSave, openFile, closeFile } from "./editor";
 import { confirmDialog } from "./dialog";
 import { openImagePreview } from "./imgpreview";
 
+/** 一层可见节点：“显示隐藏文件”关闭时滤掉 `.` 开头的名字（.git/.obsidian 等）。
+ * 顶层在 Sidebar 过滤、子级在 TreeNodeItem 递归过滤，整棵树全生效。 */
+export function visibleNodes(nodes: TreeNode[]): TreeNode[] {
+  return settings.showHiddenFiles ? nodes : nodes.filter((n) => !n.name.startsWith("."));
+}
+
 export const workspace = reactive({
   tree: [] as TreeNode[],
   expanded: new Set<string>(),
@@ -55,7 +61,8 @@ export async function refreshTree(): Promise<void> {
   workspace.loading = true;
   workspace.error = null;
   try {
-    workspace.tree = await api.readTree(settings.workspace);
+    // 隐藏文件由后端建树时决定是否纳入（node_modules 等噪音目录始终排除）
+    workspace.tree = await api.readTree(settings.workspace, settings.showHiddenFiles);
   } catch {
     workspace.tree = [];
     workspace.error = "workspace_missing";
