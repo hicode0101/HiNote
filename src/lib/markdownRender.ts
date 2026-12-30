@@ -4,6 +4,8 @@ import hljs from "highlight.js";
 import { assetEpoch, refToAbsPath, displayUrl } from "@/lib/imgSrc";
 import { editor } from "@/stores/editor";
 import { hlAuto } from "@/lib/hljsAuto";
+import { headingAnchors } from "@/lib/headingAnchors";
+import { mermaidFenceHtml } from "@/lib/mermaidRender";
 
 // ===== 共享 markdown 渲染（预览 / 所见即所得 surface 共用）=====
 // 保证两种视图的渲染结果完全一致：语法高亮、任务列表、图片本地解析、
@@ -33,6 +35,8 @@ export const md: MarkdownIt = new MarkdownIt({
   linkify: true,
   breaks: false,
   highlight(str: string, lang: string): string {
+    // ```mermaid 围栏交给 mermaid 渲染（DOM 插入后由 renderMermaidIn 替换为 SVG）
+    if (lang && lang.trim().toLowerCase() === "mermaid") return mermaidFenceHtml(str);
     if (SHELL_SESSION_LANGS.has(lang)) lang = "bash";
     if (lang && hljs.getLanguage(lang)) {
       try {
@@ -51,6 +55,8 @@ export const md: MarkdownIt = new MarkdownIt({
   },
 });
 md.use(taskListsPlugin, { enabled: true });
+// 标题生成 GitHub 风格 slug id，供文档内 #锚点 目录链接定位跳转
+md.use(headingAnchors);
 
 // 块级元素标注源码行范围（0 基，含起点不含终点）：滚动同步与
 // 所见即所得“点击元素 → 定位源码行”都依赖它。

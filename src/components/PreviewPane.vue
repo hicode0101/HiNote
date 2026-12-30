@@ -6,6 +6,9 @@ import hljs from "highlight.js";
 import { assetEpoch, refToAbsPath, displayUrl, assetUrlToAbsPath } from "@/lib/imgSrc";
 import { findImageTag } from "@/lib/imageTag";
 import { registerSplitPreview, onPreviewScrolled, syncPreviewFromEditor } from "@/lib/splitSync";
+import { headingAnchors, jumpToAnchor } from "@/lib/headingAnchors";
+import { mermaidFenceHtml, renderMermaidIn } from "@/lib/mermaidRender";
+import { resolvedTheme } from "@/lib/theme";
 import { api, isImagePath } from "@/lib/tauri";
 import { editor } from "@/stores/editor";
 import { activateFile } from "@/stores/workspace";
@@ -117,6 +120,15 @@ function onClick(e: MouseEvent): void {
   const href = a.getAttribute("href") ?? "";
   e.preventDefault();
   if (!href) return;
+  // 文档内锚点（目录 / 页内链接）：平滑滚动到对应标题，分屏时编辑区随预览同步
+  if (href.startsWith("#")) {
+    const scroller = scrollEl.value;
+    const root = mdEl.value;
+    if (!scroller || !root || !jumpToAnchor(scroller, root, href)) {
+      showToast(t("error.anchorNotFound"));
+    }
+    return;
+  }
   if (/^(https?|mailto):/i.test(href)) {
     void api.openUrl(href).catch((e) => {
       showToast(`${t("error.openUrlFailed")}: ${e}`);
@@ -135,6 +147,8 @@ const md: MarkdownIt = new MarkdownIt({
   linkify: true,
   breaks: false,
   highlight(str: string, lang: string): string {
+    // ```mermaid 围栏交给 mermaid 渲染（渲染后替换为 SVG，见 mermaidRender）
+    if (lang && lang.trim().toLowerCase() === "mermaid") return mermaidFenceHtml(str);
     if (lang && hljs.getLanguage(lang)) {
       try {
         return `<pre class="hljs"><code>${hljs.highlight(str, {
@@ -152,6 +166,8 @@ const md: MarkdownIt = new MarkdownIt({
   },
 });
 md.use(taskListsPlugin, { enabled: true });
+// 标题生成 GitHub 风格 slug id，供文档内 #锚点 目录链接定位跳转
+md.use(headingAnchors);
 
 // 分屏滚动同步锚点：给块级开标签标注源码行范围（0 基，含起点不含终点），
 // 渲染为 data-line / data-line-end 属性，供 splitSync 把滚动位置映射回源码行；
@@ -229,6 +245,8 @@ const html = computed(() => {
   // 依赖资源纪元：外部增删/覆盖图片文件后（workspace-changed → bump）预览
   // 重新渲染，img URL 带上新缓存键，删除/修改立即反映而非显示旧缓存
   void assetEpoch.value;
+  // 依赖主题：切换明暗后重新渲染 DOM，Mermaid 图表按新主题重新出图
+  void resolvedTheme.value;
   return md.render(editor.content);
 });
 
@@ -248,6 +266,8 @@ async function resolveHtmlImages(): Promise<void> {
     const abs = refToAbsPath(raw, editor.path);
     if (abs) img.setAttribute("src", displayUrl(abs, true));
   }
+  // Mermaid 代码块 → SVG（命中缓存同步完成，新图异步渲染不阻塞滚动同步）
+  void renderMermaidIn(mdEl.value);
   // 分屏模式：内容变化（打字、切换文档、图片占位替换）后让预览区
   // 重新跟随编辑区顶部可见源码行。
   if (editor.view === "split") syncPreviewFromEditor();

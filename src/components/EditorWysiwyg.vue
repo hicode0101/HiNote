@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { renderMarkdown, resolveLocalImagesIn } from "@/lib/markdownRender";
+import { jumpToAnchor } from "@/lib/headingAnchors";
+import { renderMermaidIn } from "@/lib/mermaidRender";
 import { refToAbsPath, displayUrl, assetUrlToAbsPath } from "@/lib/imgSrc";
 import { api, isImagePath } from "@/lib/tauri";
 import { editor, onContentChange } from "@/stores/editor";
@@ -393,6 +395,12 @@ function applyText(): void {
 function openLink(): void {
   const href = fHref.value.trim();
   if (!href) return;
+  if (href.startsWith("#")) {
+    if (!scrollEl.value || !mdEl.value || !jumpToAnchor(scrollEl.value, mdEl.value, href)) {
+      showToast(t("error.anchorNotFound"));
+    }
+    return;
+  }
   if (/^(https?|mailto):/i.test(href)) {
     void api.openUrl(href).catch((e) => {
       showToast(`${t("error.openUrlFailed")}: ${e}`);
@@ -485,6 +493,7 @@ function onDocKey(e: KeyboardEvent): void {
 watch(html, () => {
   void nextTick().then(() => {
     resolveLocalImagesIn(mdEl.value);
+    void renderMermaidIn(mdEl.value);
     highlightSelected();
   });
 });
@@ -496,7 +505,10 @@ watch(
 );
 onMounted(() => {
   document.addEventListener("keydown", onDocKey, true);
-  void nextTick().then(() => resolveLocalImagesIn(mdEl.value));
+  void nextTick().then(() => {
+    resolveLocalImagesIn(mdEl.value);
+    void renderMermaidIn(mdEl.value);
+  });
 });
 onUnmounted(() => document.removeEventListener("keydown", onDocKey, true));
 </script>

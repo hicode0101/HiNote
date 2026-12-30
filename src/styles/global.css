@@ -304,6 +304,19 @@ body {
 .md-preview a:hover {
   text-decoration: underline;
 }
+/* 目录锚点跳转命中后短暂高亮目标标题 */
+.md-preview .md-anchor-flash {
+  border-radius: var(--radius-sm);
+  animation: hinote-anchor-flash 1.5s ease-out;
+}
+@keyframes hinote-anchor-flash {
+  0% {
+    background-color: var(--accent-subtle-bg);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
 .md-preview img {
   max-width: 100%;
   /* 超出容器宽度时按宽度等比缩小：width/height 属性只提供宽高比基准，
@@ -343,6 +356,158 @@ body {
   padding: 0;
   font-size: 0.92em;
   line-height: 1.6;
+}
+/* ---------- Mermaid 图表（交互视图：拖动平移 / 缩放 / 全屏） ---------- */
+/* 渲染完成：去掉代码块外观，容器内是 .mm-viewport 画布 + 浮动工具栏 */
+.md-preview pre.mermaid.mermaid-rendered {
+  position: relative;
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  text-align: left;
+  line-height: normal;
+}
+.mm-viewport {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-md);
+  background: var(--bg-layer);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.mm-viewport.mm-dragging {
+  cursor: grabbing;
+}
+.mm-viewport.mm-dragging * {
+  cursor: grabbing !important;
+}
+.mm-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.mm-stage svg {
+  display: block;
+  max-width: none !important;
+}
+.mm-toolbar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: var(--bg-layer);
+  box-shadow: var(--shadow-flyout);
+  opacity: 0.72;
+  transition: opacity 0.15s ease;
+  z-index: 2;
+}
+.md-preview pre.mermaid:hover .mm-toolbar,
+.mm-toolbar:hover,
+.mm-toolbar:focus-within {
+  opacity: 1;
+}
+.mm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mm-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.mm-btn-text {
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.mm-zoom-label {
+  min-width: 42px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+/* 全屏查看遮罩 */
+.mm-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 940;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-layer);
+}
+.mm-fs-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--stroke);
+}
+.mm-fs-hint {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  user-select: none;
+}
+.mm-fs-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 16px;
+}
+.mm-fs-body .mm-viewport {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+}
+.mm-toolbar.mm-fs-toolbar {
+  position: static;
+  opacity: 1;
+  box-shadow: none;
+}
+/* 语法错误 / 渲染失败：保留源码，标红并显示错误提示 */
+.md-preview pre.mermaid.mermaid-error {
+  display: block;
+  padding: 14px 16px;
+  background: var(--danger-subtle-bg);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+.md-preview pre.mermaid.mermaid-error::before {
+  content: attr(data-mermaid-error);
+  display: block;
+  margin-bottom: 8px;
+  color: var(--danger);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
 }
 .md-preview ul,
 .md-preview ol {
