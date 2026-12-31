@@ -300,3 +300,267 @@ export function syncEditorFromPreview(): void {
   scroller.scrollTop = Math.min(Math.max(0, target), maxE);
   recordWrite("editor");
 }
+
+// ===== 编辑 ⇄ 预览 直接切换的滚动位置传递 =====
+// 分屏模式两侧同时可见，靠上面的分段映射实时同步；而直接切换「编辑」和
+// 「预览」时，一侧会被隐藏/卸载——编辑器隐藏时 scrollHeight 为 0、预览
+// 卸载后 DOM 消失，无法再做像素映射。这里改为传递「文档语义位置」：
+// 切换前把当前视图顶部换算为源码行号（可带小数，表示块内比例），切换后
+// 另一侧按标题/段落等块级锚点（data-line）或 CodeMirror 行块定位到该行。
+
+/** 文档语义位置：line 为 0 基源码行号（浮点表示跨行块内的比例），lines 为总行数（无锚点兜底用）。 */
+export interface DocAnchorPos {
+  line: number;
+  lines: number;
+}
+
+/** 预览区块级锚点（内容偏移坐标，与块内源码行范围）。 */
+interface PreviewAnchor {
+  start: number;
+  end: number;
+  top: number;
+  height: number;
+  depth: number;
+}
+
+function clampNum(v: number, min: number, max: number): number {
+  return Math.min(Math.max(v, min), max);
+}
+
+function collectPreviewAnchors(scroller: HTMLElement): PreviewAnchor[] {
+  const root = scroller.querySelector<HTMLElement>(".md-preview") ?? scroller;
+  const scrollerRect = scroller.getBoundingClientRect();
+  const scrollTop = scroller.scrollTop;
+  const out: PreviewAnchor[] = [];
+  for (const node of root.querySelectorAll<HTMLElement>("[data-line]")) {
+    const start = Number(node.getAttribute("data-line"));
+    if (!Number.isFinite(start)) continue;
+    const endAttr = node.getAttribute("data-line-end");
+    const rawEnd = endAttr !== null ? Number(endAttr) : NaN;
+    const end = Number.isFinite(rawEnd) && rawEnd > start ? rawEnd : start + 1;
+    const rect = node.getBoundingClientRect();
+    if (rect.height <= 0) continue;
+    let depth = 0;
+    for (let p = node.parentElement; p && p !== root; p = p.parentElement) depth++;
+    out.push({
+      start,
+      end,
+      top: rect.top - scrollerRect.top + scrollTop,
+      height: rect.height,
+      depth,
+    });
+  }
+  return out;
+}
+
+/** 编辑区顶部可见位置 → 源码行语义位置（编辑区需处于可见状态）。 */
+export function captureEditorPosition(): DocAnchorPos | null {
+  const view = cm;
+  if (!view) return null;
+  const doc = view.state.doc;
+  const scroller = view.scrollDOM;
+  if (scroller.scrollTop <= 0) return { line: 0, lines: doc.lines };
+  const y = Math.max(0, scroller.scrollTop - view.documentPadding.top);
+  let block: { from: number; to: number; top: number; height: number };
+  try {
+    block = view.lineBlockAtHeight(y);
+  } catch {
+    return null;
+  }
+  const startLine = doc.lineAt(block.from).number - 1;
+  const endPos = Math.max(block.from, Math.min(doc.length, block.to - 1));
+  const endLine = doc.lineAt(endPos).number - 1;
+  const ratio = block.height > 0 ? clampNum((y - block.top) / block.height, 0, 1) : 0;
+  return { line: startLine + ratio * Math.max(0, endLine - startLine), lines: doc.lines };
+}
+
+/** 预览区顶部可见位置 → 源码行语义位置（按 data-line 块锚点换算）。 */
+export function capturePreviewPosition(): DocAnchorPos | null {
+  const el = preview;
+  if (!el) return null;
+  if (el.scrollTop <= 0) return { line: 0, lines: 0 };
+  const anchors = collectPreviewAnchors(el);
+  if (anchors.length === 0) return null;
+  const y = el.scrollTop + 1;
+  let best: PreviewAnchor | null = null;
+  for (const a of anchors) {
+    const bottom = a.top + a.height;
+    // 顶部落在某个块内部：同名嵌套锚点取最内层（行范围最贴近内容）
+    if (a.top <= y && bottom > y) {
+      if (!best || a.depth > best.depth) best = a;
+    }
+  }
+  if (!best) {
+    // 顶部落在块间空白（margin）：取距顶边最近的块
+    let bestDist = Infinity;
+    for (const a of anchors) {
+      const d = y < a.top ? a.top - y : y - (a.top + a.height);
+      if (d < bestDist) {
+        bestDist = d;
+        best = a;
+      }
+    }
+  }
+  if (!best) return null;
+  const ratio = best.height > 0 ? clampNum((y - best.top) / best.height, 0, 1) : 0;
+  const span = Math.max(0, best.end - best.start);
+  return { line: best.start + ratio * span, lines: 0 };
+}
+
+function pickPreviewAnchor(anchors: PreviewAnchor[], line: number): PreviewAnchor | null {
+  let best: PreviewAnchor | null = null;
+  for (const a of anchors) {
+    if (a.start <= line && line < a.end) {
+      if (!best || a.depth > best.depth) best = a;
+    }
+  }
+  if (best) return best;
+  // 目标行落在块间空行：取其后最近的块（块顶部对齐）
+  let next: PreviewAnchor | null = null;
+  for (const a of anchors) {
+    if (a.start >= line) {
+      if (
+        !next ||
+        a.start < next.start ||
+        (a.start === next.start && a.depth > next.depth)
+      ) {
+        next = a;
+      }
+    }
+  }
+  if (next) return next;
+  // 超出末尾：取最后一个块
+  for (const a of anchors) {
+    if (
+      !best ||
+      a.start > best.start ||
+      (a.start === best.start && a.depth > best.depth)
+    ) {
+      best = a;
+    }
+  }
+  return best;
+}
+
+/** 按源码行语义位置滚动预览区（预览需已挂载并完成渲染）。 */
+export function restorePreviewPosition(pos: DocAnchorPos): void {
+  const el = preview;
+  if (!el) return;
+  if (pos.line <= 0.001) {
+    el.scrollTop = 0;
+    recordWrite("preview");
+    return;
+  }
+  const maxP = Math.max(0, el.scrollHeight - el.clientHeight);
+  const anchors = collectPreviewAnchors(el);
+  let targetY: number | null = null;
+  if (anchors.length > 0) {
+    const best = pickPreviewAnchor(anchors, pos.line);
+    if (best) {
+      const ratio =
+        best.end > best.start
+          ? clampNum((pos.line - best.start) / (best.end - best.start), 0, 1)
+          : 0;
+      targetY = best.top + ratio * best.height;
+    }
+  }
+  if (targetY === null) {
+    // 无块锚点（纯 HTML 文档等）：按文档行比例映射
+    targetY = pos.lines > 1 && maxP > 0 ? (pos.line / (pos.lines - 1)) * maxP : 0;
+  }
+  el.scrollTop = clampNum(targetY - 8, 0, maxP);
+  recordWrite("preview");
+}
+
+/** 按源码行语义位置滚动编辑区（编辑区需已恢复可见）。 */
+export function restoreEditorPosition(pos: DocAnchorPos | null): void {
+  const view = cm;
+  if (!view) return;
+  const doc = view.state.doc;
+  const scroller = view.scrollDOM;
+  const maxE = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+  if (!pos || pos.line <= 0.001) {
+    scroller.scrollTop = 0;
+    recordWrite("editor");
+    return;
+  }
+  const lineFloat = clampNum(pos.line, 0, Math.max(0, doc.lines - 1));
+  const line0 = Math.floor(lineFloat);
+  const frac = lineFloat - line0;
+  const line = doc.line(Math.min(doc.lines, line0 + 1));
+  try {
+    const block = view.lineBlockAt(line.from);
+    const y = block.top + frac * block.height;
+    scroller.scrollTop = clampNum(y + view.documentPadding.top, 0, maxE);
+  } catch {
+    /* 定位失败保持原位置 */
+  }
+  recordWrite("editor");
+}
+
+// 编辑 → 预览 切换时暂存的位置，由新挂载的 PreviewPane 在渲染完成后消费
+let pendingPreviewPos: DocAnchorPos | null = null;
+
+// 预览区的「语义锚定」位置：视图切换 / 宽度变化 / 图片加载 / Mermaid 异步
+// 渲染造成内容重排时，按它重新对齐预览区（滚动到同一源码位置），直到用户
+// 真正滚动预览或离开预览为止。
+let previewScrollLock: DocAnchorPos | null = null;
+let previewLockAt = 0;
+
+export function stashPreviewPosition(pos: DocAnchorPos | null): void {
+  pendingPreviewPos = pos ?? { line: 0, lines: 0 };
+}
+
+export function consumePendingPreviewPosition(): void {
+  const pos = pendingPreviewPos;
+  pendingPreviewPos = null;
+  if (pos) {
+    previewScrollLock = pos;
+    previewLockAt = performance.now();
+    restorePreviewPosition(pos);
+  }
+}
+
+export function clearPendingPreviewPosition(): void {
+  pendingPreviewPos = null;
+}
+
+/** 设置（或清除）预览语义锚点，不立即滚动。 */
+export function setPreviewAnchor(pos: DocAnchorPos | null): void {
+  previewScrollLock = pos;
+  if (pos) previewLockAt = performance.now();
+}
+
+export function clearPreviewAnchor(): void {
+  previewScrollLock = null;
+}
+
+/** 按当前锁定的语义锚点重新对齐预览区（用于内容异步重排后）。 */
+export function reapplyPreviewAnchor(): void {
+  if (!previewScrollLock || !preview || !preview.isConnected) return;
+  restorePreviewPosition(previewScrollLock);
+}
+
+/** 立即应用已锁定的预览锚点（用于视图切换后的布局更新）。 */
+export function restorePreviewAnchor(): void {
+  if (!previewScrollLock) return;
+  restorePreviewPosition(previewScrollLock);
+}
+
+/** 用户主动交互（滚轮/按下/触屏）时解除语义锁定。 */
+export function releasePreviewAnchor(): void {
+  previewScrollLock = null;
+}
+
+/**
+ * 预览区发生滚动：程序写入（recordWrite/isEcho 回声）不算用户操作；
+ * 视图切换 / 布局收缩时浏览器钳制 scrollTop 也会触发 scroll（并非用户
+ * 滚动），因此锚定刚建立的一小段稳定窗口内不解除锁定；窗口之后的真实
+ * 滚动才解除，后续重排不再把位置拉回。
+ */
+export function onPreviewScrollActivity(): void {
+  if (!previewScrollLock) return;
+  if (isEcho("preview")) return;
+  if (performance.now() - previewLockAt < 400) return;
+  previewScrollLock = null;
+}

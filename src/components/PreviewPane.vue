@@ -5,7 +5,16 @@ import taskListsPlugin from "markdown-it-task-lists";
 import hljs from "highlight.js";
 import { assetEpoch, refToAbsPath, displayUrl, assetUrlToAbsPath } from "@/lib/imgSrc";
 import { findImageTag } from "@/lib/imageTag";
-import { registerSplitPreview, onPreviewScrolled, syncPreviewFromEditor } from "@/lib/splitSync";
+import {
+  registerSplitPreview,
+  onPreviewScrolled,
+  syncPreviewFromEditor,
+  consumePendingPreviewPosition,
+  onPreviewScrollActivity,
+  reapplyPreviewAnchor,
+  releasePreviewAnchor,
+  clearPreviewAnchor,
+} from "@/lib/splitSync";
 import { headingAnchors, jumpToAnchor } from "@/lib/headingAnchors";
 import { mermaidFenceHtml, renderMermaidIn } from "@/lib/mermaidRender";
 import { resolvedTheme } from "@/lib/theme";
@@ -96,15 +105,32 @@ function onDocKey(e: KeyboardEvent): void {
 /** 分屏模式下预览区滚动驱动编辑区同步（其他视图不需要）。 */
 function onScroll(): void {
   if (editor.view === "split") onPreviewScrolled();
+  // 预览模式下用户真实滚动后解除语义锚定（程序写入的回声不算）
+  else if (editor.view === "preview") onPreviewScrollActivity();
 }
+
+/** 用户主动滚动/按下/触屏：立即解除语义锚定，避免后续重排把位置拉回。 */
+function onUserScrollIntent(): void {
+  releasePreviewAnchor();
+}
+
+let contentRO: ResizeObserver | null = null;
 
 onMounted(() => {
   document.addEventListener("keydown", onDocKey, true);
   registerSplitPreview(scrollEl.value);
+  // 内容重排（图片加载、Mermaid 异步出图、宽度变化）后按语义锚点重新对齐
+  if (typeof ResizeObserver !== "undefined" && mdEl.value) {
+    contentRO = new ResizeObserver(() => reapplyPreviewAnchor());
+    contentRO.observe(mdEl.value);
+  }
   void resolveHtmlImages();
 });
 onUnmounted(() => {
   document.removeEventListener("keydown", onDocKey, true);
+  contentRO?.disconnect();
+  contentRO = null;
+  clearPreviewAnchor();
   registerSplitPreview(null);
 });
 
@@ -271,9 +297,16 @@ async function resolveHtmlImages(): Promise<void> {
   // 分屏模式：内容变化（打字、切换文档、图片占位替换）后让预览区
   // 重新跟随编辑区顶部可见源码行。
   if (editor.view === "split") syncPreviewFromEditor();
+  // 编辑 → 预览 直接切换：按切换前暂存的源码行位置定位（仅消费一次）
+  else if (editor.view === "preview") consumePendingPreviewPosition();
 }
 
 watch(html, () => void resolveHtmlImages());
+// 切换文档 / 文件：清除上一文档遗留的语义锚点
+watch(
+  () => editor.path,
+  () => clearPreviewAnchor()
+);
 </script>
 
 <template>
@@ -285,6 +318,9 @@ watch(html, () => void resolveHtmlImages());
       @click="onClick"
       @contextmenu="onContextMenu"
       @scroll="onScroll"
+      @wheel="onUserScrollIntent"
+      @pointerdown="onUserScrollIntent"
+      @touchstart="onUserScrollIntent"
     >
       <div ref="mdEl" class="md-preview" v-html="html"></div>
     </div>
