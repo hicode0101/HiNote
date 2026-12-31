@@ -22,6 +22,8 @@
     "search": "Search",
     "results": "Search Results",
     "searching": "Searching…",
+    "searchDone": "Search complete",
+    "foundCount": "{n} files found",
     "truncated": "Too many matches, showing the first {n}",
     "newNote": "New Note",
     "newDio": "New Flowchart",

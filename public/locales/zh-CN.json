@@ -22,6 +22,8 @@
     "search": "搜索",
     "results": "搜索结果",
     "searching": "搜索中…",
+    "searchDone": "搜索完成",
+    "foundCount": "共搜索到 {n} 个文件",
     "truncated": "结果过多，仅显示前 {n} 条",
     "newNote": "新建文档",
     "newDio": "新建流程图",

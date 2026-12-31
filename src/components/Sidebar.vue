@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { t } from "@/lib/i18n";
 import { workspace, visibleNodes, activateFile, getCreationDir } from "@/stores/workspace";
 import { settings, persistSettings, toggleSidebar } from "@/stores/settings";
-import { api, baseName, isTauri, joinPath, type SearchHit } from "@/lib/tauri";
+import { Channel } from "@tauri-apps/api/core";
+import { api, baseName, isTauri, joinPath, type SearchEvent, type SearchHit } from "@/lib/tauri";
 import { langIcon, langColorClass, type LangId } from "@/lib/languages";
 import { createDocument, createFolder } from "@/lib/ops";
 import TreeNodeItem from "./TreeNodeItem.vue";
@@ -41,6 +42,7 @@ const filtered = computed(() => {
 // ---------------------------------------------------------------------------
 const results = ref<SearchHit[]>([]);
 const searching = ref(false);
+const searchFinished = ref(false);
 const truncated = ref(false);
 let searchSeq = 0;
 let debounceTimer: number | null = null;
@@ -57,17 +59,23 @@ watch(
       debounceTimer = null;
     }
     const q = value.trim();
+    // 每次输入变化都让旧搜索的流式事件与返回值失效
+    const seq = ++searchSeq;
     if (!q || !isTauri()) {
-      searchSeq++;
       searching.value = false;
+      searchFinished.value = false;
       truncated.value = false;
       results.value = [];
       return;
     }
+    // 新查询：先清空旧结果并进入“搜索中”，防抖后发起后端搜索
+    results.value = [];
+    truncated.value = false;
+    searchFinished.value = false;
     searching.value = true;
     debounceTimer = window.setTimeout(() => {
       debounceTimer = null;
-      void runSearch(q);
+      void runSearch(q, seq);
     }, 250);
   }
 );
@@ -76,20 +84,47 @@ onBeforeUnmount(() => {
   if (debounceTimer !== null) window.clearTimeout(debounceTimer);
 });
 
-async function runSearch(query: string): Promise<void> {
-  const seq = ++searchSeq;
+/** 与后端一致按路径字典序（忽略 ASCII 大小写）排序，避免完成时列表跳动过大。 */
+function sortHits(): void {
+  results.value.sort((a, b) => {
+    const x = a.path.toLowerCase();
+    const y = b.path.toLowerCase();
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+}
+
+async function runSearch(query: string, seq: number): Promise<void> {
+  let settled = false;
+  const channel = new Channel<SearchEvent>();
+  channel.onmessage = (event) => {
+    if (seq !== searchSeq || settled) return;
+    if (event.kind === "hits") {
+      if (event.hits.length) results.value = results.value.concat(event.hits);
+    } else if (event.kind === "done") {
+      settled = true;
+      searching.value = false;
+      searchFinished.value = true;
+      truncated.value = event.truncated;
+      sortHits();
+    }
+  };
   try {
-    const out = await api.searchWorkspace(query, 100);
-    if (seq !== searchSeq) return; // 已有更新的搜索，丢弃过期结果
+    const out = await api.searchWorkspace(query, 100, channel);
+    if (seq !== searchSeq) return;
+    // invoke 返回值为最终权威结果，兼作 done 事件晚到/丢失时的兜底
     results.value = out.hits;
     truncated.value = out.truncated;
+    searching.value = false;
+    searchFinished.value = true;
+    settled = true;
   } catch {
     if (seq === searchSeq) {
+      settled = true;
       results.value = [];
       truncated.value = false;
+      searching.value = false;
+      searchFinished.value = true;
     }
-  } finally {
-    if (seq === searchSeq) searching.value = false;
   }
 }
 
@@ -214,44 +249,50 @@ function creationDir(): string {
     </div>
 
     <div class="tree-scroll" @contextmenu="onTreeContext">
-      <!-- 全文搜索结果 -->
+      <!-- 全文搜索结果（流式） -->
       <template v-if="searchActive">
-        <div v-if="searching && !results.length" class="tree-empty">{{ t("sidebar.searching") }}</div>
-        <div v-else-if="!results.length" class="tree-empty">{{ t("sidebar.noMatch") }}</div>
-        <template v-else>
-          <div v-if="truncated" class="search-note">
-            {{ t("sidebar.truncated", { n: results.length }) }}
-          </div>
-          <ul class="hit-list">
-            <li
-              v-for="hit in results"
-              :key="hit.path"
-              class="hit-row"
-              :class="{ active: hit.kind === 'file' && workspace.activePath === hit.path }"
-              :title="hit.path"
-              @click="openHit(hit)"
-            >
-              <Icon :name="hitIcon(hit)" :size="16" class="hit-icon" :class="hitIconClass(hit)" />
-              <div class="hit-main">
-                <div class="hit-name-line">
-                  <span class="hit-name">
-                    <template v-for="(seg, i) in nameSegs(hit)" :key="i">
-                      <mark v-if="seg.hit">{{ seg.text }}</mark>
-                      <template v-else>{{ seg.text }}</template>
-                    </template>
-                  </span>
-                  <span v-if="hit.rel_dir" class="hit-dir" :title="hit.rel_dir">{{ hit.rel_dir }}</span>
-                </div>
-                <div v-if="hit.snippet" class="hit-snippet">
-                  <template v-for="(seg, i) in snippetSegs(hit)" :key="i">
+        <div class="search-status" :class="{ done: searchFinished && !searching }">
+          <span v-if="searching" class="search-spinner" aria-hidden="true"></span>
+          <span class="search-status-label">
+            {{ searching ? t("sidebar.searching") : t("sidebar.searchDone") }}
+          </span>
+          <span class="search-count">
+            {{ t("sidebar.foundCount", { n: results.length }) }}
+          </span>
+        </div>
+        <div v-if="truncated" class="search-note">
+          {{ t("sidebar.truncated", { n: results.length }) }}
+        </div>
+        <div v-if="!results.length && !searching" class="tree-empty">{{ t("sidebar.noMatch") }}</div>
+        <ul v-else-if="results.length" class="hit-list">
+          <li
+            v-for="hit in results"
+            :key="hit.path"
+            class="hit-row"
+            :class="{ active: hit.kind === 'file' && workspace.activePath === hit.path }"
+            :title="hit.path"
+            @click="openHit(hit)"
+          >
+            <Icon :name="hitIcon(hit)" :size="16" class="hit-icon" :class="hitIconClass(hit)" />
+            <div class="hit-main">
+              <div class="hit-name-line">
+                <span class="hit-name">
+                  <template v-for="(seg, i) in nameSegs(hit)" :key="i">
                     <mark v-if="seg.hit">{{ seg.text }}</mark>
                     <template v-else>{{ seg.text }}</template>
                   </template>
-                </div>
+                </span>
+                <span v-if="hit.rel_dir" class="hit-dir" :title="hit.rel_dir">{{ hit.rel_dir }}</span>
               </div>
-            </li>
-          </ul>
-        </template>
+              <div v-if="hit.snippet" class="hit-snippet">
+                <template v-for="(seg, i) in snippetSegs(hit)" :key="i">
+                  <mark v-if="seg.hit">{{ seg.text }}</mark>
+                  <template v-else>{{ seg.text }}</template>
+                </template>
+              </div>
+            </div>
+          </li>
+        </ul>
       </template>
 
       <!-- 目录树 -->
@@ -392,6 +433,46 @@ function creationDir(): string {
   color: var(--text-tertiary);
   background: var(--bg-layer);
   border-radius: var(--radius-sm);
+}
+
+.search-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 4px 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  background: var(--bg-layer);
+  border-radius: var(--radius-sm);
+}
+.search-status.done {
+  color: var(--text-tertiary);
+}
+.search-status-label {
+  font-weight: 600;
+}
+.search-status.done .search-status-label {
+  font-weight: 500;
+}
+.search-count {
+  color: var(--text-tertiary);
+}
+.search-spinner {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--stroke-control);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: search-spin 0.7s linear infinite;
+}
+@keyframes search-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .hit-list {

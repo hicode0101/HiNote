@@ -1,4 +1,4 @@
-import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { invoke, convertFileSrc, Channel } from "@tauri-apps/api/core";
 
 export interface TreeNode {
   name: string;
@@ -53,6 +53,11 @@ export interface SearchOut {
   truncated: boolean;
 }
 
+/** 搜索流式事件：hits 为本次新增命中，done 表示搜索结束。 */
+export type SearchEvent =
+  | { kind: "hits"; hits: SearchHit[] }
+  | { kind: "done"; total: number; truncated: boolean };
+
 /** True when running inside the Tauri webview (vs. a plain browser). */
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -63,9 +68,9 @@ export const api = {
   saveConfig: (config: AppConfig) => invoke<void>("save_config", { config }),
   readTree: (root: string, showHidden: boolean) =>
     invoke<TreeNode[]>("read_tree", { root, showHidden }),
-  /** 全文搜索：文件 / 文件夹名 + 文本类文件内容（后端线程执行，带限额）。 */
-  searchWorkspace: (query: string, limit?: number) =>
-    invoke<SearchOut>("search_workspace", { query, limit: limit ?? null }),
+  /** 全文搜索：边搜边通过 onEvent 推送增量命中，最终返回完整结果。 */
+  searchWorkspace: (query: string, limit: number, onEvent: Channel<SearchEvent>) =>
+    invoke<SearchOut>("search_workspace", { query, limit, onEvent }),
   setSessionWorkspace: (path: string) =>
     invoke<void>("set_session_workspace", { path }),
   readFile: (path: string, forcedEncoding?: string) =>
